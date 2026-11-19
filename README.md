@@ -80,6 +80,6 @@ Tests run on small synthetic inputs (`python -m unittest discover -s tests`); `p
 
 ## Citation and contact
 
-> Zou, Y., Pérez-Aracil, J., Luterbacher, J., Xoplaki, E., & Salcedo-Sanz, S. (2026). *hw-convec: code for “Cloud-to-ground lightning is enhanced during European wet-bulb heatwaves”*. Zenodo. https://doi.org/10.5281/zenodo.23560242
+> Zou, Y., Pérez-Aracil, J., Luterbacher, J., Xoplaki, E., Kohlmann, H., Pichler, H., Poelman, D. R., & Salcedo-Sanz, S. (2026). *hw-convec: code for “Cloud-to-ground lightning is enhanced during European wet-bulb heatwaves”*. Zenodo. https://doi.org/10.5281/zenodo.23560242
 
 Code under the [MIT License](LICENSE); input datasets retain their providers' terms. Questions: open an issue or contact Yulin Zou ([yulin.zou@uah.es](mailto:yulin.zou@uah.es)).
