@@ -2,7 +2,7 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23560242.svg)](https://doi.org/10.5281/zenodo.23560242)
 
-Analysis code for **“Cloud-to-ground lightning occurrence increases with wet-bulb heatwave intensity across Europe”** by Yulin Zou, Jorge Pérez-Aracil, Jürg Luterbacher, Elena Xoplaki and Sancho Salcedo-Sanz (in preparation).
+Analysis code for **“Cloud-to-ground lightning occurrence increases with wet-bulb heatwave intensity across Europe”** by Yulin Zou, Jorge Pérez-Aracil, Jürg Luterbacher, Elena Xoplaki, Hannes Kohlmann, Hannes Pichler, Dieter Roel Poelman and Sancho Salcedo-Sanz (in preparation).
 
 The code identifies wet-bulb heatwaves over European land (April–September, 2006–2025), estimates how they change cloud-to-ground (CG) lightning occurrence, compares the atmospheric environments of heatwaves with and without lightning, and follows conditions around the first CG flash. Data and results are not included.
 
@@ -82,6 +82,6 @@ Tests run on small synthetic inputs (`python -m unittest discover -s tests`); `p
 
 ## Citation and contact
 
-> Zou, Y., Pérez-Aracil, J., Luterbacher, J., Xoplaki, E., & Salcedo-Sanz, S. (2026). *hw-convec: code for “Cloud-to-ground lightning occurrence increases with wet-bulb heatwave intensity across Europe”*. Zenodo. https://doi.org/10.5281/zenodo.23560242
+> Zou, Y., Pérez-Aracil, J., Luterbacher, J., Xoplaki, E., Kohlmann, H., Pichler, H., Poelman, D. R., & Salcedo-Sanz, S. (2026). *hw-convec: code for “Cloud-to-ground lightning occurrence increases with wet-bulb heatwave intensity across Europe”*. Zenodo. https://doi.org/10.5281/zenodo.23560242
 
 Code under the [MIT License](LICENSE); input datasets retain their providers' terms. Questions: open an issue or contact Yulin Zou ([yulin.zou@uah.es](mailto:yulin.zou@uah.es)).
