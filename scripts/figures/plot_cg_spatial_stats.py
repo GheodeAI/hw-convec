@@ -4,29 +4,27 @@
 from __future__ import annotations
 
 import argparse
-from copy import copy
-from pathlib import Path
 import struct
 import sys
+from copy import copy
+from pathlib import Path
 
-import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
-from matplotlib.path import Path as MplPath
-from matplotlib.ticker import MaxNLocator, MultipleLocator
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import xarray as xr
+from matplotlib.path import Path as MplPath
+from matplotlib.ticker import MaxNLocator, MultipleLocator
 from scipy import stats
-
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
 from common.figures import figure_path, save_figure
-from common.paths import CG_DIR, COUNTRIES_SHAPEFILE
 from common.output import compact_stem, ensure_dir
-
+from common.paths import CG_DIR, COUNTRIES_SHAPEFILE
 
 DEFAULT_CG_DIR = PROJECT_DIR / "data" / "Euclid" / "monthly_nc_cg"
 TEN_M_COUNTRIES_SHAPEFILE = (
@@ -36,7 +34,9 @@ TEN_M_COUNTRIES_SHAPEFILE = (
     / "ne_10m_admin_0_countries"
     / "ne_10m_admin_0_countries.shp"
 )
-DEFAULT_SHAPEFILE = TEN_M_COUNTRIES_SHAPEFILE if TEN_M_COUNTRIES_SHAPEFILE.exists() else COUNTRIES_SHAPEFILE
+DEFAULT_SHAPEFILE = (
+    TEN_M_COUNTRIES_SHAPEFILE if TEN_M_COUNTRIES_SHAPEFILE.exists() else COUNTRIES_SHAPEFILE
+)
 from common.style import BLUE, FULL_WIDTH, apply_style, label_panels
 
 apply_style()
@@ -63,8 +63,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data-dir", default=str(CG_DIR))
     parser.add_argument("--tables-dir", default=str(CG_DIR))
     parser.add_argument("--shapefile", default=str(DEFAULT_SHAPEFILE))
-    parser.add_argument("--replot", action="store_true",
-                        help="Redraw from the saved NetCDF/CSV instead of recomputing from the hourly CG files.")
+    parser.add_argument(
+        "--replot",
+        action="store_true",
+        help="Redraw from the saved NetCDF/CSV instead of recomputing from the hourly CG files.",
+    )
     return parser.parse_args()
 
 
@@ -96,7 +99,9 @@ def theil_sen_slope(annual: xr.DataArray, years: list[int]) -> xr.DataArray:
     slopes = []
     for first in range(len(year_values) - 1):
         for second in range(first + 1, len(year_values)):
-            slopes.append((values[second] - values[first]) / (year_values[second] - year_values[first]))
+            slopes.append(
+                (values[second] - values[first]) / (year_values[second] - year_values[first])
+            )
     slope = np.nanmedian(np.stack(slopes, axis=0), axis=0)
     return xr.DataArray(
         slope.astype(np.float32),
@@ -116,7 +121,9 @@ def mann_kendall_p_values(annual: xr.DataArray) -> xr.DataArray:
 
     var_s = n * (n - 1.0) * (2.0 * n + 5.0) / 18.0
     with np.errstate(invalid="ignore", divide="ignore"):
-        z = np.where(s > 0, (s - 1.0) / np.sqrt(var_s), np.where(s < 0, (s + 1.0) / np.sqrt(var_s), 0.0))
+        z = np.where(
+            s > 0, (s - 1.0) / np.sqrt(var_s), np.where(s < 0, (s + 1.0) / np.sqrt(var_s), 0.0)
+        )
         p = 2.0 * stats.norm.sf(np.abs(z))
     p[(n < 2) | (var_s <= 0.0)] = np.nan
     return xr.DataArray(
@@ -136,9 +143,17 @@ def calculate_stats(
         latitudes = sample.latitude.load()
         longitudes = sample.longitude.load()
         shape = (sample.sizes["latitude"], sample.sizes["longitude"])
-    land_mask = build_land_mask(latitudes, longitudes, shapefile) if shapefile is not None else xr.ones_like(
-        xr.DataArray(np.zeros(shape, dtype=bool), coords={"latitude": latitudes, "longitude": longitudes}, dims=("latitude", "longitude")),
-        dtype=bool,
+    land_mask = (
+        build_land_mask(latitudes, longitudes, shapefile)
+        if shapefile is not None
+        else xr.ones_like(
+            xr.DataArray(
+                np.zeros(shape, dtype=bool),
+                coords={"latitude": latitudes, "longitude": longitudes},
+                dims=("latitude", "longitude"),
+            ),
+            dtype=bool,
+        )
     )
 
     annual_cg_days = []
@@ -172,15 +187,15 @@ def calculate_stats(
             dims=("latitude", "longitude"),
         ).where(land_mask)
         with np.errstate(invalid="ignore", divide="ignore"):
-            year_intensity = np.where(year_cg_day_count > 0, year_cg_day_flash_sum / year_cg_day_count, np.nan)
+            year_intensity = np.where(
+                year_cg_day_count > 0, year_cg_day_flash_sum / year_cg_day_count, np.nan
+            )
         year_intensity_da = xr.DataArray(
             year_intensity.astype(np.float32),
             coords={"latitude": latitudes, "longitude": longitudes},
             dims=("latitude", "longitude"),
         ).where(land_mask)
-        annual_cg_days.append(
-            year_days_da
-        )
+        annual_cg_days.append(year_days_da)
         annual_records.append(
             {
                 "year": year,
@@ -256,12 +271,16 @@ def iter_shapefile_polygon_parts(path: Path):
             for start, end in zip(parts[:-1], parts[1:]):
                 point_offset = points_start + start * 16
                 point_count = end - start
-                coords = np.frombuffer(content, dtype="<f8", count=point_count * 2, offset=point_offset)
+                coords = np.frombuffer(
+                    content, dtype="<f8", count=point_count * 2, offset=point_offset
+                )
                 if coords.size:
                     yield coords.reshape(-1, 2)
 
 
-def build_land_mask(latitudes: xr.DataArray, longitudes: xr.DataArray, shapefile: Path) -> xr.DataArray:
+def build_land_mask(
+    latitudes: xr.DataArray, longitudes: xr.DataArray, shapefile: Path
+) -> xr.DataArray:
     if not shapefile.exists():
         raise FileNotFoundError(f"Missing shapefile for land mask: {shapefile}")
 
@@ -290,7 +309,9 @@ def build_land_mask(latitudes: xr.DataArray, longitudes: xr.DataArray, shapefile
     )
 
 
-def draw_boundaries(ax: plt.Axes, shapefile: Path | None, xlim: tuple[float, float], ylim: tuple[float, float]) -> None:
+def draw_boundaries(
+    ax: plt.Axes, shapefile: Path | None, xlim: tuple[float, float], ylim: tuple[float, float]
+) -> None:
     if shapefile is None or not shapefile.exists():
         return
     lon_min, lon_max = xlim
@@ -350,7 +371,9 @@ def add_significance_stippling(ax: plt.Axes, ds: xr.Dataset, field: xr.DataArray
         )
 
 
-def plot_stats(ds: xr.Dataset, output_path: Path, start_year: int, end_year: int, shapefile: Path | None) -> None:
+def plot_stats(
+    ds: xr.Dataset, output_path: Path, start_year: int, end_year: int, shapefile: Path | None
+) -> None:
     panels = [
         ("mean_annual_cg_days", "Mean annual CG days", "Days yr$^{-1}$", "YlOrRd"),
         ("mean_cg_day_flash_intensity", "Mean CG-day intensity", "Flashes day$^{-1}$", "YlOrRd"),
@@ -361,7 +384,9 @@ def plot_stats(ds: xr.Dataset, output_path: Path, start_year: int, end_year: int
     for ax, (name, title, label, cmap_name) in zip(axes, panels):
         data = ds[name].where(ds[name] > 0) if cmap_name != "RdBu_r" else ds[name]
         if cmap_name == "RdBu_r":
-            cmap = mcolors.LinearSegmentedColormap.from_list("difference_soft_continuous", DIFFERENCE_COLORS)
+            cmap = mcolors.LinearSegmentedColormap.from_list(
+                "difference_soft_continuous", DIFFERENCE_COLORS
+            )
         else:
             cmap = copy(plt.get_cmap(cmap_name))
         cmap.set_bad("white")
@@ -393,7 +418,7 @@ def plot_stats(ds: xr.Dataset, output_path: Path, start_year: int, end_year: int
     label_panels(fig, axes, "abc")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    save_figure(fig, 'euclid_cg_mean_days_intensity', dpi=600, bbox_inches="tight")
+    save_figure(fig, "euclid_cg_mean_days_intensity", dpi=600, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -405,7 +430,9 @@ def p_label(p_value: float) -> str:
     return f"p = {p_value:.3f}"
 
 
-def plot_series_with_trend(ax: plt.Axes, years: np.ndarray, values: np.ndarray, ylabel: str, color: str) -> None:
+def plot_series_with_trend(
+    ax: plt.Axes, years: np.ndarray, values: np.ndarray, ylabel: str, color: str
+) -> None:
     years = np.asarray(years, dtype=float)
     values = np.asarray(values, dtype=float)
     ax.plot(years, values, color=color, marker="o", linewidth=1.3, markersize=3.5)
@@ -414,7 +441,9 @@ def plot_series_with_trend(ax: plt.Axes, years: np.ndarray, values: np.ndarray, 
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
 
 
-def plot_annual_timeseries(df: pd.DataFrame, output_path: Path, start_year: int, end_year: int) -> None:
+def plot_annual_timeseries(
+    df: pd.DataFrame, output_path: Path, start_year: int, end_year: int
+) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(FULL_WIDTH, 2.8), constrained_layout=True, sharex=True)
     years = df["year"].to_numpy(dtype=float)
     panels = [
@@ -431,7 +460,9 @@ def plot_annual_timeseries(df: pd.DataFrame, output_path: Path, start_year: int,
     label_panels(fig, axes, "ab")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    save_figure(fig, 'euclid_cg_annual_timeseries', dpi=1200, facecolor="white", bbox_inches="tight")
+    save_figure(
+        fig, "euclid_cg_annual_timeseries", dpi=1200, facecolor="white", bbox_inches="tight"
+    )
     plt.close(fig)
 
 
@@ -445,9 +476,9 @@ def main() -> None:
     data_dir = ensure_dir(args.data_dir)
     tables_dir = ensure_dir(args.tables_dir)
     nc_path = data_dir / f"{stem}.nc"
-    fig_path = figure_path('euclid_cg_mean_days_intensity')
+    fig_path = figure_path("euclid_cg_mean_days_intensity")
     csv_path = tables_dir / f"{annual_stem}.csv"
-    annual_fig_path = figure_path('euclid_cg_annual_timeseries')
+    annual_fig_path = figure_path("euclid_cg_annual_timeseries")
     if args.replot:
         ds = xr.load_dataset(nc_path)
         annual = pd.read_csv(csv_path)

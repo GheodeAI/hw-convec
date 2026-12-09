@@ -13,10 +13,7 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-
-FILENAME_RE = re.compile(
-    r"EUCLID_Flash_CG_IC_1h_10km_(\d{8})_(\d{6})_(\d{8})_(\d{6})\.dat$"
-)
+FILENAME_RE = re.compile(r"EUCLID_Flash_CG_IC_1h_10km_(\d{8})_(\d{6})_(\d{8})_(\d{6})\.dat$")
 HEADER_RE = re.compile(r"(LatMin|LatMax|LatStep|LonMin|LonMax|LonStep)=([0-9.\-]+)")
 DAY_MEMBER_RE = re.compile(r"Euclid_(\d{8})\.tar\.gz$")
 REPO = Path(__file__).resolve().parents[2]
@@ -41,7 +38,7 @@ def parse_args() -> argparse.Namespace:
         choices=("tar", "extracted"),
         default="tar",
         help="Read hourly grids straight from the yearly tar archives (default), or from"
-             " pre-extracted .dat files under --input-dir.",
+        " pre-extracted .dat files under --input-dir.",
     )
     parser.add_argument(
         "--output-dir",
@@ -197,8 +194,9 @@ def month_output(output_dir: Path, yyyymm: str) -> Path:
     return output_dir / yyyymm[:4] / f"euclid_flash_cg_ic_{yyyymm[:4]}_{yyyymm[4:]}.nc"
 
 
-def convert_year_from_tar(tar_dir: Path, year: int, output_dir: Path, overwrite: bool,
-                           months: list[int] | None = None) -> None:
+def convert_year_from_tar(
+    tar_dir: Path, year: int, output_dir: Path, overwrite: bool, months: list[int] | None = None
+) -> None:
     year_tar = tar_dir / f"Euclid_{year}.tar"
     if not year_tar.exists():
         print(f"{year}: missing {year_tar}", flush=True)
@@ -226,8 +224,9 @@ def convert_year_from_tar(tar_dir: Path, year: int, output_dir: Path, overwrite:
             write_dataset(load_month_from_tar(outer, day_members), out)
 
 
-def convert_year_from_extracted(input_dir: Path, year: int, output_dir: Path, overwrite: bool,
-                                 months: list[int] | None = None) -> None:
+def convert_year_from_extracted(
+    input_dir: Path, year: int, output_dir: Path, overwrite: bool, months: list[int] | None = None
+) -> None:
     year_dir = input_dir / str(year)
     files = sorted(year_dir.glob("*.dat"))
     if not files:
@@ -259,7 +258,9 @@ def main() -> None:
         if args.source == "tar":
             convert_year_from_tar(Path(args.tar_dir), year, output_dir, args.overwrite, args.months)
         else:
-            convert_year_from_extracted(Path(args.input_dir), year, output_dir, args.overwrite, args.months)
+            convert_year_from_extracted(
+                Path(args.input_dir), year, output_dir, args.overwrite, args.months
+            )
 
 
 if __name__ == "__main__":

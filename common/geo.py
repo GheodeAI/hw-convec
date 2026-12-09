@@ -1,4 +1,5 @@
 """Grid lookup and land-mask helpers."""
+
 import numpy as np
 import shapefile
 import shapely
@@ -29,5 +30,5 @@ def land_at(lat, lon, shp=COUNTRIES_10M_SHAPEFILE):
         tree = STRtree([shape(s.__geo_interface__) for s in reader.shapes()])
     pts = shapely.points(np.asarray(lon).ravel(), np.asarray(lat).ravel())
     mask = np.zeros(len(pts), bool)
-    mask[tree.query(pts, predicate='intersects')[0]] = True
+    mask[tree.query(pts, predicate="intersects")[0]] = True
     return mask.reshape(np.shape(lat))

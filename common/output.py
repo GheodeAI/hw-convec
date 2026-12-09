@@ -6,7 +6,6 @@ import re
 from pathlib import Path
 from typing import Iterable
 
-
 SHORT_TOKENS = (
     ("compound_noncompound", "cmp_ncmp"),
     ("noncompound", "ncmp"),
@@ -67,7 +66,9 @@ def compact_stem(stem: str) -> str:
     """Shorten verbose output stems while preserving their main tokens."""
     short = stem
     short = re.sub(r"_months((?:\d{2})+)", lambda m: "_" + _compact_month_digits(m.group(1)), short)
-    short = re.sub(r"(?<!\d)(19|20)\d{2}_(19|20)\d{2}(?!\d)", lambda m: m.group(0).replace("_", "-"), short)
+    short = re.sub(
+        r"(?<!\d)(19|20)\d{2}_(19|20)\d{2}(?!\d)", lambda m: m.group(0).replace("_", "-"), short
+    )
     for old, new in SHORT_TOKENS:
         short = short.replace(old, new)
     short = re.sub(r"_+", "_", short)

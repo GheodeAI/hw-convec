@@ -1,9 +1,9 @@
 """Read first-CG environment values from their monthly Parquet partitions."""
+
 from pathlib import Path
 
 import pandas as pd
 import pyarrow.parquet as pq
-
 
 MONTHS = range(3, 11)
 

@@ -4,32 +4,29 @@
 from __future__ import annotations
 
 import argparse
-from copy import copy
-from pathlib import Path
 import re
 import struct
 import sys
+from copy import copy
+from pathlib import Path
 
-import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
-from matplotlib.ticker import MultipleLocator
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import xarray as xr
+from matplotlib.colors import LinearSegmentedColormap, PowerNorm
 from matplotlib.path import Path as MplPath
-from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.colors import PowerNorm
+from matplotlib.ticker import MultipleLocator
 from scipy import stats
 from scipy.ndimage import gaussian_filter
-
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
 from common.figures import figure_path, save_figure
-from common.paths import DENSITY_DIR, COUNTRIES_SHAPEFILE, WETBULB_HEATWAVES_DIR
-
+from common.paths import COUNTRIES_SHAPEFILE, DENSITY_DIR, WETBULB_HEATWAVES_DIR
 
 EVENT_ID_PATTERN = re.compile(r"_lat(?P<lat>-?\d+(?:\.\d+)?)_lon(?P<lon>-?\d+(?:\.\d+)?)_event")
 DEFAULT_METHOD = "90p20"
@@ -40,7 +37,9 @@ TEN_M_COUNTRIES_SHAPEFILE = (
     / "ne_10m_admin_0_countries"
     / "ne_10m_admin_0_countries.shp"
 )
-DEFAULT_SHAPEFILE = TEN_M_COUNTRIES_SHAPEFILE if TEN_M_COUNTRIES_SHAPEFILE.exists() else COUNTRIES_SHAPEFILE
+DEFAULT_SHAPEFILE = (
+    TEN_M_COUNTRIES_SHAPEFILE if TEN_M_COUNTRIES_SHAPEFILE.exists() else COUNTRIES_SHAPEFILE
+)
 WHITE_TO_RED_CMAP = LinearSegmentedColormap.from_list(
     "white_to_red",
     ["#ffffff", "#fee5d9", "#fcae91", "#fb6a4a", "#de2d26", "#a50f15"],
@@ -59,7 +58,9 @@ apply_style()
 
 
 def panel_letter(ax, c):
-    ax.text(-.14, 1.08, c, transform=ax.transAxes, fontsize=11, fontweight="bold", va="top", ha="left")
+    ax.text(
+        -0.14, 1.08, c, transform=ax.transAxes, fontsize=11, fontweight="bold", va="top", ha="left"
+    )
 
 
 SOURCE_CONFIG = {
@@ -82,8 +83,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--method", default=DEFAULT_METHOD)
     parser.add_argument("--start-year", type=int, default=2006)
     parser.add_argument("--end-year", type=int, default=2025)
-    parser.add_argument("--euclid-cg-dir", default=str(PROJECT_DIR / "processed" / "compound" / "euclid_cg"))
-    parser.add_argument("--euclid-cg-grid-dir", default=str(PROJECT_DIR / "data" / "Euclid" / "monthly_nc_cg"))
+    parser.add_argument(
+        "--euclid-cg-dir", default=str(PROJECT_DIR / "processed" / "compound" / "euclid_cg")
+    )
+    parser.add_argument(
+        "--euclid-cg-grid-dir", default=str(PROJECT_DIR / "data" / "Euclid" / "monthly_nc_cg")
+    )
     parser.add_argument(
         "--cg-smooth-sigma",
         type=float,
@@ -131,7 +136,9 @@ def open_sample_grid(method: str, start_year: int) -> tuple[np.ndarray, np.ndarr
         return ds["latitude"].values, ds["longitude"].values
 
 
-def open_cg_grid(cg_grid_dir: Path, start_year: int, end_year: int) -> tuple[np.ndarray, np.ndarray]:
+def open_cg_grid(
+    cg_grid_dir: Path, start_year: int, end_year: int
+) -> tuple[np.ndarray, np.ndarray]:
     for year in range(start_year, end_year + 1):
         files = sorted((cg_grid_dir / str(year)).glob("euclid_flash_cg_*.nc"))
         if not files:
@@ -141,7 +148,9 @@ def open_cg_grid(cg_grid_dir: Path, start_year: int, end_year: int) -> tuple[np.
     raise FileNotFoundError(f"No EUCLID CG monthly NetCDF files found in {cg_grid_dir}")
 
 
-def regular_grid(lat_min: float, lat_max: float, lon_min: float, lon_max: float, resolution: float) -> tuple[np.ndarray, np.ndarray]:
+def regular_grid(
+    lat_min: float, lat_max: float, lon_min: float, lon_max: float, resolution: float
+) -> tuple[np.ndarray, np.ndarray]:
     latitudes = np.arange(lat_min, lat_max + resolution * 0.5, resolution, dtype=np.float64)
     longitudes = np.arange(lon_min, lon_max + resolution * 0.5, resolution, dtype=np.float64)
     return latitudes, longitudes
@@ -182,7 +191,9 @@ def parse_event_coordinates(event_ids: pd.Series) -> tuple[np.ndarray, np.ndarra
     return np.asarray(lats, dtype=np.float64), np.asarray(lons, dtype=np.float64)
 
 
-def build_land_mask(latitudes: np.ndarray, longitudes: np.ndarray, shapefile: Path | None) -> np.ndarray:
+def build_land_mask(
+    latitudes: np.ndarray, longitudes: np.ndarray, shapefile: Path | None
+) -> np.ndarray:
     if shapefile is None or not shapefile.exists():
         return np.ones((len(latitudes), len(longitudes)), dtype=bool)
 
@@ -223,7 +234,9 @@ def mann_kendall_p_values(values: np.ndarray) -> np.ndarray:
 
     var_s = n * (n - 1.0) * (2.0 * n + 5.0) / 18.0
     with np.errstate(invalid="ignore", divide="ignore"):
-        z = np.where(s > 0, (s - 1.0) / np.sqrt(var_s), np.where(s < 0, (s + 1.0) / np.sqrt(var_s), 0.0))
+        z = np.where(
+            s > 0, (s - 1.0) / np.sqrt(var_s), np.where(s < 0, (s + 1.0) / np.sqrt(var_s), 0.0)
+        )
         p = 2.0 * stats.norm.sf(np.abs(z))
     p[(n < 2) | (var_s <= 0.0)] = np.nan
     return p.astype(np.float32)
@@ -260,14 +273,18 @@ def load_density(
     event_years = pd.to_datetime(df["start_time"], utc=True).dt.year.to_numpy(dtype=np.int32)
     valid_year = (event_years >= start_year) & (event_years <= end_year)
     year_idx = event_years[valid_year] - start_year
-    durations = pd.to_numeric(df["duration"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
+    durations = (
+        pd.to_numeric(df["duration"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
+    )
 
     counts = np.zeros((len(latitudes), len(longitudes)), dtype=np.int32)
     np.add.at(counts, (lat_idx, lon_idx), 1)
     annual_counts = np.zeros((len(years), len(latitudes), len(longitudes)), dtype=np.float32)
     np.add.at(annual_counts, (year_idx, lat_idx[valid_year], lon_idx[valid_year]), 1.0)
     annual_days = np.zeros((len(years), len(latitudes), len(longitudes)), dtype=np.float32)
-    np.add.at(annual_days, (year_idx, lat_idx[valid_year], lon_idx[valid_year]), durations[valid_year])
+    np.add.at(
+        annual_days, (year_idx, lat_idx[valid_year], lon_idx[valid_year]), durations[valid_year]
+    )
     land_mask = build_land_mask(latitudes, longitudes, shapefile)
     counts = np.where(land_mask, counts, 0).astype(np.int32)
     annual_counts = np.where(land_mask[None, :, :], annual_counts, np.nan).astype(np.float32)
@@ -276,7 +293,9 @@ def load_density(
     mean_annual_days = np.where(land_mask, np.nansum(annual_days, axis=0) / float(n_years), np.nan)
     smoothed = None
     if smooth_sigma > 0.0:
-        smoothed_raw = gaussian_filter(counts.astype(np.float32), sigma=smooth_sigma, mode="nearest") / float(n_years)
+        smoothed_raw = gaussian_filter(
+            counts.astype(np.float32), sigma=smooth_sigma, mode="nearest"
+        ) / float(n_years)
         smoothed = np.where(land_mask, smoothed_raw, np.nan)
     slope = np.where(land_mask, theil_sen_slope(annual_counts, years.astype(float)), np.nan)
     mk_p = np.where(land_mask, mann_kendall_p_values(annual_counts), np.nan)
@@ -286,7 +305,10 @@ def load_density(
         "compound_event_count": (("latitude", "longitude"), counts),
         "annual_compound_event_count": (("year", "latitude", "longitude"), annual_counts),
         "annual_compound_event_days": (("year", "latitude", "longitude"), annual_days),
-        "mean_annual_compound_event_days": (("latitude", "longitude"), mean_annual_days.astype(np.float32)),
+        "mean_annual_compound_event_days": (
+            ("latitude", "longitude"),
+            mean_annual_days.astype(np.float32),
+        ),
         "compound_event_density_per_year": (("latitude", "longitude"), annualized),
         "theil_sen_slope_compound_events": (("latitude", "longitude"), slope.astype(np.float32)),
         "compound_event_mk_p_value": (("latitude", "longitude"), mk_p.astype(np.float32)),
@@ -294,7 +316,10 @@ def load_density(
         "land_mask": (("latitude", "longitude"), land_mask),
     }
     if smoothed is not None:
-        data_vars["compound_event_density_per_year_smoothed"] = (("latitude", "longitude"), smoothed.astype(np.float32))
+        data_vars["compound_event_density_per_year_smoothed"] = (
+            ("latitude", "longitude"),
+            smoothed.astype(np.float32),
+        )
 
     ds = xr.Dataset(
         data_vars,
@@ -316,7 +341,9 @@ def load_density(
     return ds
 
 
-def crop_density_to_event_extent(ds: xr.Dataset, lat_idx: np.ndarray, lon_idx: np.ndarray) -> xr.Dataset:
+def crop_density_to_event_extent(
+    ds: xr.Dataset, lat_idx: np.ndarray, lon_idx: np.ndarray
+) -> xr.Dataset:
     lat_start = int(lat_idx.min())
     lat_stop = int(lat_idx.max()) + 1
     lon_start = int(lon_idx.min())
@@ -347,7 +374,9 @@ def signed_limits(values: np.ndarray) -> tuple[float, float]:
     return -vmax, vmax
 
 
-def plot_density_field(ax: plt.Axes, field: xr.DataArray, cmap: LinearSegmentedColormap, vmax: float):
+def plot_density_field(
+    ax: plt.Axes, field: xr.DataArray, cmap: LinearSegmentedColormap, vmax: float
+):
     data = field.where(field > 0.0)
     if "land_mask" in field.coords:
         data = data.where(field.coords["land_mask"])
@@ -419,12 +448,16 @@ def iter_shapefile_polygon_parts(path: Path):
             for start, end in zip(parts[:-1], parts[1:]):
                 point_offset = points_start + start * 16
                 point_count = end - start
-                coords = np.frombuffer(content, dtype="<f8", count=point_count * 2, offset=point_offset)
+                coords = np.frombuffer(
+                    content, dtype="<f8", count=point_count * 2, offset=point_offset
+                )
                 if coords.size:
                     yield coords.reshape(-1, 2)
 
 
-def draw_boundaries(ax: plt.Axes, shapefile: Path | None, xlim: tuple[float, float], ylim: tuple[float, float]) -> None:
+def draw_boundaries(
+    ax: plt.Axes, shapefile: Path | None, xlim: tuple[float, float], ylim: tuple[float, float]
+) -> None:
     if shapefile is None or not shapefile.exists():
         return
 
@@ -454,7 +487,9 @@ def plot_density_maps(
         fig, ax = plt.subplots(1, 1, figsize=(MID_WIDTH, 4.6), constrained_layout=True)
         axes = [ax]
     else:
-        fig, axes = plt.subplots(1, n_panels, figsize=(7.0 * n_panels, 5.5), constrained_layout=True)
+        fig, axes = plt.subplots(
+            1, n_panels, figsize=(7.0 * n_panels, 5.5), constrained_layout=True
+        )
         axes = np.atleast_1d(axes).tolist()
 
     for (label, ds), ax, c in zip(datasets, axes, "abcdefgh"):
@@ -480,8 +515,9 @@ def plot_density_maps(
         cb.set_label("Events yr$^{-1}$ grid cell$^{-1}$")
 
     if len(datasets) == 1 and datasets[0][0] == "EUCLID CG":
-
-        save_figure(fig, 'cg_compound_event_location_density', directory=output_path.parent, dpi=600)
+        save_figure(
+            fig, "cg_compound_event_location_density", directory=output_path.parent, dpi=600
+        )
     plt.close(fig)
 
 
@@ -494,7 +530,9 @@ def plot_trend_maps(
 ) -> None:
     n_panels = len(datasets)
     if n_panels == 1:
-        fig, axes = plt.subplots(1, 2, figsize=(13.8, 5.8), constrained_layout=True, facecolor="white")
+        fig, axes = plt.subplots(
+            1, 2, figsize=(13.8, 5.8), constrained_layout=True, facecolor="white"
+        )
         axes_by_dataset = [np.atleast_1d(axes).tolist()]
     else:
         fig, axes = plt.subplots(
@@ -559,8 +597,16 @@ def plot_trend_maps(
         cb = fig.colorbar(mesh, ax=trend_ax, shrink=0.88, fraction=0.025, aspect=36, extend="both")
         cb.set_label("events yr$^{-1}$ per grid cell")
 
-    fig.suptitle(f"Compound Event Count Spatial Trend (Apr-Sep, {start_year}-{end_year})", fontsize=16)
-    save_figure(fig, 'cg_compound_event_count_spatial_trend', directory=output_path.parent, dpi=220, facecolor="white")
+    fig.suptitle(
+        f"Compound Event Count Spatial Trend (Apr-Sep, {start_year}-{end_year})", fontsize=16
+    )
+    save_figure(
+        fig,
+        "cg_compound_event_count_spatial_trend",
+        directory=output_path.parent,
+        dpi=220,
+        facecolor="white",
+    )
     plt.close(fig)
 
 
@@ -582,7 +628,10 @@ def main() -> None:
 
     for source in sources:
         config = SOURCE_CONFIG[source]
-        csv_path = source_dirs[source] / f"{config['csv_prefix']}_{args.method}_{start_year}_{end_year}.csv"
+        csv_path = (
+            source_dirs[source]
+            / f"{config['csv_prefix']}_{args.method}_{start_year}_{end_year}.csv"
+        )
         if not csv_path.exists():
             raise FileNotFoundError(f"Missing {config['label']} compound event table: {csv_path}")
         if source == "euclid_cg":
@@ -595,7 +644,9 @@ def main() -> None:
                     args.aggregate_resolution,
                 )
             elif cg_latitudes is None or cg_longitudes is None:
-                cg_latitudes, cg_longitudes = open_cg_grid(Path(args.euclid_cg_grid_dir), start_year, end_year)
+                cg_latitudes, cg_longitudes = open_cg_grid(
+                    Path(args.euclid_cg_grid_dir), start_year, end_year
+                )
                 latitudes, longitudes = cg_latitudes, cg_longitudes
             else:
                 latitudes, longitudes = cg_latitudes, cg_longitudes
@@ -634,11 +685,21 @@ def main() -> None:
         datasets.append((plot_label, density))
         print(f"Wrote {nc_path}", flush=True)
 
-    plot_density_maps(datasets, data_dir / figure_path('cg_compound_event_location_density').name,
-                      args.method, start_year, end_year, shapefile)
-    plot_trend_maps(datasets, data_dir / figure_path('cg_compound_event_count_spatial_trend').name,
-                    start_year, end_year, shapefile)
-
+    plot_density_maps(
+        datasets,
+        data_dir / figure_path("cg_compound_event_location_density").name,
+        args.method,
+        start_year,
+        end_year,
+        shapefile,
+    )
+    plot_trend_maps(
+        datasets,
+        data_dir / figure_path("cg_compound_event_count_spatial_trend").name,
+        start_year,
+        end_year,
+        shapefile,
+    )
 
 
 if __name__ == "__main__":

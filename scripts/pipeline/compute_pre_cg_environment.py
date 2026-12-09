@@ -3,7 +3,9 @@
 
 Same pairs as the main matching; pairs with a first CG within 12 h or 24 h of onset are dropped.
 """
+
 from __future__ import annotations
+
 import argparse
 import json
 import sys
@@ -11,15 +13,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy import stats, ndimage
+from scipy import ndimage, stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from common.config import SHARED_CLIMATOLOGY_DIR
-from common.cache import register_climatology
-from common.layout import sensitivity_dir
 from common.analysis_inputs import input_path
-from common.config import YEARS
-from common.environment import load_fields, VARS, MATCHV
+from common.cache import register_climatology
+from common.config import SHARED_CLIMATOLOGY_DIR, YEARS
+from common.environment import MATCHV, VARS, load_fields
+from common.layout import sensitivity_dir
 from common.stats import bh, fit_difference
 
 YEAR_DUMMIES = np.arange(2007, 2026)
@@ -27,24 +28,40 @@ YEAR_DUMMIES = np.arange(2007, 2026)
 
 def event_windows(out: Path, pairs: pd.DataFrame) -> pd.DataFrame:
     """One row per event taking part in a pair, with its truncation time."""
-    e = pd.read_csv(out / "events/regional_events.csv",
-                    parse_dates=["start_time", "end_time", "first_cg_time"]).set_index("event_id")
+    e = pd.read_csv(
+        out / "events/regional_events.csv", parse_dates=["start_time", "end_time", "first_cg_time"]
+    ).set_index("event_id")
     rows = []
     for pair in pairs.itertuples():
         compound = e.loc[pair.compound_event_id]
         control = e.loc[pair.control_event_id]
         window = compound.first_cg_time - compound.start_time
-        rows.append(dict(match_set_id=pair.match_set_id, role="compound",
-                         event_id=pair.compound_event_id, year=int(compound.year),
-                         start_time=compound.start_time, end_time=compound.end_time,
-                         cutoff=compound.first_cg_time, window_hours=window.total_seconds() / 3600))
+        rows.append(
+            dict(
+                match_set_id=pair.match_set_id,
+                role="compound",
+                event_id=pair.compound_event_id,
+                year=int(compound.year),
+                start_time=compound.start_time,
+                end_time=compound.end_time,
+                cutoff=compound.first_cg_time,
+                window_hours=window.total_seconds() / 3600,
+            )
+        )
         # Same elapsed time since onset, but never past the control's own end.
         control_cutoff = min(control.start_time + window, control.end_time)
-        rows.append(dict(match_set_id=pair.match_set_id, role="control",
-                         event_id=pair.control_event_id, year=int(control.year),
-                         start_time=control.start_time, end_time=control.end_time,
-                         cutoff=control_cutoff,
-                         window_hours=(control_cutoff - control.start_time).total_seconds() / 3600))
+        rows.append(
+            dict(
+                match_set_id=pair.match_set_id,
+                role="control",
+                event_id=pair.control_event_id,
+                year=int(control.year),
+                start_time=control.start_time,
+                end_time=control.end_time,
+                cutoff=control_cutoff,
+                window_hours=(control_cutoff - control.start_time).total_seconds() / 3600,
+            )
+        )
     return pd.DataFrame(rows)
 
 
@@ -66,15 +83,16 @@ def truncated_footprints(out: Path, windows: pd.DataFrame) -> dict[int, np.ndarr
             # Include every day whose 00-24 UTC interval overlaps [start, cutoff).
             last_day = int(np.ceil((row.cutoff - year_start).total_seconds() / 86400)) - 1
             last_day = max(last_day, first_day)
-            block = labels[first_day:last_day + 1]
+            block = labels[first_day : last_day + 1]
             _, rr, cc = np.nonzero(block == label_id)
             footprints[row.event_id] = np.unique(rr * nx + cc)
         print(f"Footprints for {year}: {len(footprints)} events so far", flush=True)
     return footprints
 
 
-def extract(out: Path, windows: pd.DataFrame, footprints: dict[int, np.ndarray],
-            climatology_dir: Path) -> pd.DataFrame:
+def extract(
+    out: Path, windows: pd.DataFrame, footprints: dict[int, np.ndarray], climatology_dir: Path
+) -> pd.DataFrame:
     index = {eid: i for i, eid in enumerate(windows.event_id)}
     sums = {v: np.zeros(len(windows)) for v in MATCHV}
     counts = {v: np.zeros(len(windows), np.int64) for v in MATCHV}
@@ -89,9 +107,11 @@ def extract(out: Path, windows: pd.DataFrame, footprints: dict[int, np.ndarray],
         with np.load(clim_path) as d:
             clim = {v: d[v] for v in VARS}
         for year in YEARS:
-            active = windows[(windows.year == year)
-                             & (windows.start_time.dt.month <= month)
-                             & (windows.cutoff.dt.month >= month)]
+            active = windows[
+                (windows.year == year)
+                & (windows.start_time.dt.month <= month)
+                & (windows.cutoff.dt.month >= month)
+            ]
             if active.empty:
                 continue
             dates, fields = load_fields(year, month)
@@ -112,8 +132,9 @@ def extract(out: Path, windows: pd.DataFrame, footprints: dict[int, np.ndarray],
 
     result = windows[["match_set_id", "role", "event_id", "year", "window_hours"]].copy()
     for v in MATCHV:
-        result[v] = np.divide(sums[v], counts[v], out=np.full(len(windows), np.nan),
-                              where=counts[v] > 0)
+        result[v] = np.divide(
+            sums[v], counts[v], out=np.full(len(windows), np.nan), where=counts[v] > 0
+        )
         result[v + "_n"] = counts[v]
     return result
 
@@ -132,7 +153,9 @@ def matched_environment_scale(out: Path) -> np.ndarray:
     return np.array(scales)
 
 
-def fit(values: pd.DataFrame, pairs_kept: pd.DataFrame, label: str, scale: np.ndarray) -> pd.DataFrame:
+def fit(
+    values: pd.DataFrame, pairs_kept: pd.DataFrame, label: str, scale: np.ndarray
+) -> pd.DataFrame:
     wide = values.pivot(index="match_set_id", columns="role", values=MATCHV)
     wide = wide.loc[pairs_kept.match_set_id]
     y = np.column_stack([wide[(v, "compound")] - wide[(v, "control")] for v in MATCHV])
@@ -141,20 +164,30 @@ def fit(values: pd.DataFrame, pairs_kept: pd.DataFrame, label: str, scale: np.nd
     kept = pairs_kept.loc[good.nonzero()[0]] if good.sum() < len(pairs_kept) else pairs_kept
 
     years = values.pivot(index="match_set_id", columns="role", values="year").loc[kept.match_set_id]
-    z = ((years["compound"].to_numpy()[:, None] == YEAR_DUMMIES).astype(float)
-         - (years["control"].to_numpy()[:, None] == YEAR_DUMMIES).astype(float))
+    z = (years["compound"].to_numpy()[:, None] == YEAR_DUMMIES).astype(float) - (
+        years["control"].to_numpy()[:, None] == YEAR_DUMMIES
+    ).astype(float)
     design = np.column_stack([np.ones(len(kept)), z])
     beta, covariance, _, correction = fit_difference(design, y)
     se = np.sqrt(covariance[:, 0, 0])
-    critical = stats.t.ppf(.975, len(kept) - 1)
+    critical = stats.t.ppf(0.975, len(kept) - 1)
 
-    table = pd.DataFrame(dict(
-        scheme=label, variable=MATCHV, n_pairs=len(kept), difference=beta[0], cluster_se=se,
-        ci95_lower=beta[0] - critical * se, ci95_upper=beta[0] + critical * se,
-        standardized_difference=beta[0] / scale,
-        standardized_ci95_lower=(beta[0] - critical * se) / scale,
-        standardized_ci95_upper=(beta[0] + critical * se) / scale,
-        p=2 * stats.t.sf(abs(beta[0] / se), len(kept) - 1), cr1_correction=correction))
+    table = pd.DataFrame(
+        dict(
+            scheme=label,
+            variable=MATCHV,
+            n_pairs=len(kept),
+            difference=beta[0],
+            cluster_se=se,
+            ci95_lower=beta[0] - critical * se,
+            ci95_upper=beta[0] + critical * se,
+            standardized_difference=beta[0] / scale,
+            standardized_ci95_lower=(beta[0] - critical * se) / scale,
+            standardized_ci95_upper=(beta[0] + critical * se) / scale,
+            p=2 * stats.t.sf(abs(beta[0] / se), len(kept) - 1),
+            cr1_correction=correction,
+        )
+    )
     table["p_bh"] = bh(table.p.to_numpy())
     return table
 
@@ -162,11 +195,19 @@ def fit(values: pd.DataFrame, pairs_kept: pd.DataFrame, label: str, scale: np.nd
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--pairs", type=Path, default=None,
-                        help="Defaults to <out>/matching/comparison/area_only_pairs.csv")
+    parser.add_argument(
+        "--pairs",
+        type=Path,
+        default=None,
+        help="Defaults to <out>/matching/comparison/area_only_pairs.csv",
+    )
     parser.add_argument("--climatology-dir", type=Path, default=SHARED_CLIMATOLOGY_DIR)
-    parser.add_argument("--output", type=Path, default=None,
-                        help="Defaults to outputs/sensitivity/pre_cg_environment for the primary run")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Defaults to outputs/sensitivity/pre_cg_environment for the primary run",
+    )
     args = parser.parse_args()
 
     register_climatology(args.climatology_dir)
@@ -179,51 +220,81 @@ def main() -> None:
     windows.to_csv(output / "event_windows.csv", index=False)
 
     compound_windows = windows[windows.role == "compound"].set_index("match_set_id").window_hours
-    print(f"\nCompound truncation windows (hours): median={compound_windows.median():.2f}, "
-          f"IQR=[{compound_windows.quantile(.25):.2f}, {compound_windows.quantile(.75):.2f}], "
-          f"n={len(compound_windows)}")
+    print(
+        f"\nCompound truncation windows (hours): median={compound_windows.median():.2f}, "
+        f"IQR=[{compound_windows.quantile(0.25):.2f}, {compound_windows.quantile(0.75):.2f}], "
+        f"n={len(compound_windows)}"
+    )
 
     footprints = truncated_footprints(args.out, windows)
     values = extract(args.out, windows, footprints, args.climatology_dir)
     values.to_csv(output / "truncated_event_environment.csv", index=False)
 
-    full = pd.read_csv(args.out / "environment/tables/event_environment_anomaly.csv").set_index("event_id")
+    full = pd.read_csv(args.out / "environment/tables/event_environment_anomaly.csv").set_index(
+        "event_id"
+    )
     full_values = windows[["match_set_id", "role", "event_id", "year"]].copy()
     for v in MATCHV:
         full_values[v] = full.loc[full_values.event_id, v].to_numpy()
 
     scale = matched_environment_scale(args.out)
-    print("\nFixed standardisation denominator (main matched-environment pooled SD): "
-          + ", ".join(f"{v}={s:.6g}" for v, s in zip(MATCHV, scale)))
+    print(
+        "\nFixed standardisation denominator (main matched-environment pooled SD): "
+        + ", ".join(f"{v}={s:.6g}" for v, s in zip(MATCHV, scale))
+    )
 
     tables, summary = [], []
     for minimum in (12, 24):
         keep_ids = compound_windows[compound_windows >= minimum].index
         kept = pairs[pairs.match_set_id.isin(keep_ids)].reset_index(drop=True)
         window_subset = compound_windows.loc[kept.match_set_id]
-        summary.append(dict(minimum_window_hours=minimum, pairs=len(kept),
-                            window_median_hours=window_subset.median(),
-                            window_q25_hours=window_subset.quantile(.25),
-                            window_q75_hours=window_subset.quantile(.75)))
+        summary.append(
+            dict(
+                minimum_window_hours=minimum,
+                pairs=len(kept),
+                window_median_hours=window_subset.median(),
+                window_q25_hours=window_subset.quantile(0.25),
+                window_q75_hours=window_subset.quantile(0.75),
+            )
+        )
         tables.append(fit(values, kept, f"pre-CG, >={minimum} h", scale))
         tables.append(fit(full_values, kept, f"whole event, same >={minimum} h pairs", scale))
 
     result = pd.concat(tables, ignore_index=True)
     result.to_csv(output / "pre_cg_environment_effects.csv", index=False)
     pd.DataFrame(summary).to_csv(output / "window_summary.csv", index=False)
-    (output / "method.json").write_text(json.dumps(dict(
-        truncation="compound: [onset, first CG); control: same elapsed time since onset, capped at its own end",
-        footprint="cells belonging to the event during the truncated window only",
-        matching="unchanged; pairs reused from " + str(pairs_path),
-        model="pair + start-year fixed effects on matched differences, CR1 pair-clustered, BH across six variables",
-        standardisation="one fixed denominator per variable for every scheme: the pre-match pooled SD of the "
-                        "whole-event means over the full eligible sample, as in the main matched-environment result",
-        climatology="cached 2006-2025 calendar-day/3-hour means, identical to the whole-event analysis"),
-        indent=2) + "\n")
+    (output / "method.json").write_text(
+        json.dumps(
+            dict(
+                truncation="compound: [onset, first CG); control: same elapsed time since onset, capped at its own end",
+                footprint="cells belonging to the event during the truncated window only",
+                matching="unchanged; pairs reused from " + str(pairs_path),
+                model="pair + start-year fixed effects on matched differences, CR1 pair-clustered, BH across six variables",
+                standardisation="one fixed denominator per variable for every scheme: the pre-match pooled SD of the "
+                "whole-event means over the full eligible sample, as in the main matched-environment result",
+                climatology="cached 2006-2025 calendar-day/3-hour means, identical to the whole-event analysis",
+            ),
+            indent=2,
+        )
+        + "\n"
+    )
 
     print("\n" + pd.DataFrame(summary).to_string(index=False))
-    print("\n" + result[["scheme", "variable", "n_pairs", "difference", "standardized_difference",
-                          "standardized_ci95_lower", "standardized_ci95_upper", "p_bh"]].to_string(index=False))
+    print(
+        "\n"
+        + result[
+            [
+                "scheme",
+                "variable",
+                "n_pairs",
+                "difference",
+                "standardized_difference",
+                "standardized_ci95_lower",
+                "standardized_ci95_upper",
+                "p_bh",
+            ]
+        ].to_string(index=False)
+    )
     print(f"\nWrote {output}")
 
 

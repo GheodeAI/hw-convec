@@ -1,5 +1,7 @@
 """Helpers shared by the absolute wet-bulb threshold sweeps."""
+
 from __future__ import annotations
+
 import subprocess
 
 from common.paths import PROJECT_DIR

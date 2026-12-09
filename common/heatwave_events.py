@@ -1,4 +1,5 @@
 """Grid-cell and regional heatwave events from the yearly wet-bulb heatwave files."""
+
 from pathlib import Path
 
 import numpy as np
@@ -116,7 +117,9 @@ def build_heatwave_events(methods, start_year, end_year, latitudes, longitudes):
     events["grid_longitude"] = longitudes[events["lon_idx"].to_numpy()]
     events["start_time"] = pd.to_datetime(events["start_time"], utc=True)
     # Daily heatwave dates represent full days. Use the end of the final heatwave day.
-    events["end_time"] = pd.to_datetime(events["end_day"], utc=True) + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
+    events["end_time"] = (
+        pd.to_datetime(events["end_day"], utc=True) + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
+    )
     events = events.drop(columns=["end_day"])
     return events
 

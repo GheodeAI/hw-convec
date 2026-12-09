@@ -13,7 +13,6 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-
 HEADER_RE = re.compile(r"(LatMin|LatMax|LatStep|LonMin|LonMax|LonStep)=([0-9.\-]+)")
 REPO = Path(__file__).resolve().parents[2]
 
@@ -93,7 +92,9 @@ def cc_name_for_time(time: np.datetime64) -> tuple[str, str]:
     return day_member, grid_member
 
 
-def read_cc_month(year_tar: Path, times: np.ndarray, shape: tuple[int, int]) -> tuple[np.ndarray, str]:
+def read_cc_month(
+    year_tar: Path, times: np.ndarray, shape: tuple[int, int]
+) -> tuple[np.ndarray, str]:
     cc = np.empty((len(times), *shape), dtype=np.int16)
     header_text = ""
     by_day: dict[str, list[tuple[int, str]]] = defaultdict(list)
@@ -280,7 +281,9 @@ def main() -> None:
 
             targets = [str(path) for path in (cc_output_path, cg_output_path) if path is not None]
             print(f"writing {', '.join(targets)}", flush=True)
-            write_month(combined_path, cc_year_tar, cg_output_path, cc_output_path, args.clip_negative)
+            write_month(
+                combined_path, cc_year_tar, cg_output_path, cc_output_path, args.clip_negative
+            )
 
 
 if __name__ == "__main__":

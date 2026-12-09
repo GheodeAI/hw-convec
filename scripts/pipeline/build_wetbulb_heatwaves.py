@@ -1,10 +1,11 @@
 """Daily wet-bulb heatwave masks: above the 90th percentile and an absolute threshold for at least three days."""
+
 import argparse
 import logging
 import os
+import sys
 import warnings
 from pathlib import Path
-import sys
 
 import dask
 import numpy as np
@@ -40,7 +41,6 @@ from common.wetbulb_heatwave_common import (
     write_netcdf_by_variable,
 )
 
-
 warnings.filterwarnings("ignore")
 
 
@@ -48,7 +48,9 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description="Calculate yearly wet-bulb heatwave files from ERA5 files and a precomputed threshold."
     )
-    parser.add_argument("--input-dir", default=DEFAULT_INPUT_DIR, help="Directory containing <year>/instant/*.nc")
+    parser.add_argument(
+        "--input-dir", default=DEFAULT_INPUT_DIR, help="Directory containing <year>/instant/*.nc"
+    )
     parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--start-year", type=int, default=DEFAULT_HEATWAVE_START_YEAR)
     parser.add_argument("--end-year", type=int, default=DEFAULT_HEATWAVE_END_YEAR)
@@ -102,16 +104,16 @@ def parse_args():
         "--threshold-input",
         default=None,
         help="Threshold NetCDF path. Default: <processed-dir>/wetbulb_threshold_90p_<baseline-start>_<baseline-end>.nc"
-             " (or _romps suffixed, see --wetbulb-method).",
+        " (or _romps suffixed, see --wetbulb-method).",
     )
     parser.add_argument(
         "--wetbulb-method",
         choices=("stull", "romps"),
         default="stull",
         help="'stull' (default, unchanged) or 'romps' (Romps 2026 pressure-dependent thermodynamic wet-bulb,"
-             " via the heatindex package; requires ERA5 surface_pressure). Must match the threshold file's method"
-             " -- build_wetbulb_threshold.py --wetbulb-method romps first. Output goes beside <output-dir> with a"
-             " '_romps' suffix so it never collides with the Stull-based directories.",
+        " via the heatindex package; requires ERA5 surface_pressure). Must match the threshold file's method"
+        " -- build_wetbulb_threshold.py --wetbulb-method romps first. Output goes beside <output-dir> with a"
+        " '_romps' suffix so it never collides with the Stull-based directories.",
     )
     return parser.parse_args()
 
@@ -139,7 +141,9 @@ def build_year_dataset(
         "heatwave_duration": heatwave_duration.sel(time=slice(start, end)).astype("int16"),
     }
     if heatwave_threshold is not None:
-        variables["heatwave_threshold"] = heatwave_threshold.sel(time=slice(start, end)).astype("float32")
+        variables["heatwave_threshold"] = heatwave_threshold.sel(time=slice(start, end)).astype(
+            "float32"
+        )
 
     if args.absolute_tw_threshold is None:
         heatwave_definition = f"At least {args.min_run_length} consecutive percentile-threshold exceedance days at each grid cell"
@@ -153,8 +157,8 @@ def build_year_dataset(
 
     formula = (
         "Stull 2011 approximation using 2m temperature and 2m dewpoint-derived relative humidity"
-        if args.wetbulb_method == "stull" else
-        "Romps 2026 thermodynamic wet-bulb (Rankine-Kirchhoff via heatindex) using ERA5 t2m, d2m, sp"
+        if args.wetbulb_method == "stull"
+        else "Romps 2026 thermodynamic wet-bulb (Rankine-Kirchhoff via heatindex) using ERA5 t2m, d2m, sp"
     )
     ds = xr.Dataset(variables)
     ds.attrs.update(
@@ -193,7 +197,11 @@ def yearly_encoding(absolute_method):
         "heatwave_duration": {"zlib": True, "complevel": 4},
     }
     if absolute_method:
-        encoding["heatwave_threshold"] = {"zlib": True, "complevel": 4, "_FillValue": np.float32(np.nan)}
+        encoding["heatwave_threshold"] = {
+            "zlib": True,
+            "complevel": 4,
+            "_FillValue": np.float32(np.nan),
+        }
     return encoding
 
 
@@ -209,7 +217,12 @@ def build_method_jobs(args):
     if args.absolute_tw_thresholds:
         gap_days = DEFAULT_MAX_GAP_DAYS if args.max_gap_days is None else args.max_gap_days
         return [
-            method_args(args, threshold, method_output_dir(args.output_dir, threshold, args.wetbulb_method), gap_days)
+            method_args(
+                args,
+                threshold,
+                method_output_dir(args.output_dir, threshold, args.wetbulb_method),
+                gap_days,
+            )
             for threshold in args.absolute_tw_thresholds
         ]
 
@@ -251,7 +264,9 @@ def build_exceedance(daily_tw, threshold, absolute_tw_threshold):
 
 def detect_and_write_method(method, daily_tw, threshold, threshold_input):
     os.makedirs(method.output_dir, exist_ok=True)
-    exceedance_day, heatwave_threshold = build_exceedance(daily_tw, threshold, method.absolute_tw_threshold)
+    exceedance_day, heatwave_threshold = build_exceedance(
+        daily_tw, threshold, method.absolute_tw_threshold
+    )
 
     logging.info(
         "Detecting heatwaves for output %s, absolute threshold=%s, max gap=%s",
@@ -320,11 +335,18 @@ def main():
     ds = open_instant_dataset(args.input_dir, args.start_year, args.end_year, chunks=chunks)
 
     with dask.config.set(scheduler=args.dask_scheduler):
-        logging.info("Calculating daily maximum wet-bulb temperature for %s-%s (%s)", args.start_year, args.end_year, args.wetbulb_method)
+        logging.info(
+            "Calculating daily maximum wet-bulb temperature for %s-%s (%s)",
+            args.start_year,
+            args.end_year,
+            args.wetbulb_method,
+        )
         daily_tw = compute_daily_max_wetbulb(ds, method=args.wetbulb_method)
 
         logging.info("Reading threshold file %s", threshold_input)
-        threshold_by_day = xr.open_dataset(threshold_input, chunks=spatial_chunks(chunks))["threshold_90p"]
+        threshold_by_day = xr.open_dataset(threshold_input, chunks=spatial_chunks(chunks))[
+            "threshold_90p"
+        ]
         threshold = threshold_for_each_time(daily_tw, threshold_by_day)
 
         # Materialize these two shared, expensive arrays exactly once, here, before
@@ -333,7 +355,9 @@ def main():
         # every year of every method would silently recompute daily_tw and
         # threshold from the raw ERA5 files from scratch (values are unaffected --
         # this only changes when the computation happens, not what is computed).
-        logging.info("Computing daily wet-bulb temperature and threshold once (shared across all years/methods)")
+        logging.info(
+            "Computing daily wet-bulb temperature and threshold once (shared across all years/methods)"
+        )
         daily_tw, threshold = dask.compute(daily_tw, threshold)
         logging.info("Done computing daily wet-bulb temperature and threshold")
 

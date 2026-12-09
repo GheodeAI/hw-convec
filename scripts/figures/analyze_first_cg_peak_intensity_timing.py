@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
 """Fig 5: regional-event first CG relative to heatwave onset and to the day of peak wet-bulb excess."""
+
 from __future__ import annotations
+
 import argparse
 from pathlib import Path
+
+import matplotlib
 import numpy as np
 import pandas as pd
 import xarray as xr
 from scipy import ndimage
-import matplotlib
+
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import sys
+
+import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from common.analysis_inputs import input_path
+from common.config import HW, YEARS
 from common.figures import figure_path, save_figure
-from common.config import YEARS, HW
-from common.style import BLUE, ORANGE, FULL_WIDTH, apply_style
+from common.style import BLUE, FULL_WIDTH, ORANGE, apply_style
 
 apply_style()
 
@@ -61,8 +66,12 @@ def run(out: Path) -> None:
     event_peak = event_peak_days(out)
 
     e = pd.read_csv(out / "events/regional_events.csv", parse_dates=["first_cg_time", "start_time"])
-    e = e[e.has_lightning & (e.cg_coverage_fraction == 1) & e.first_cg_time.dt.month.between(4, 9)].copy()
-    e["peak_time"] = [peak_timestamp(*event_peak[eid]) if eid in event_peak else pd.NaT for eid in e.event_id]
+    e = e[
+        e.has_lightning & (e.cg_coverage_fraction == 1) & e.first_cg_time.dt.month.between(4, 9)
+    ].copy()
+    e["peak_time"] = [
+        peak_timestamp(*event_peak[eid]) if eid in event_peak else pd.NaT for eid in e.event_id
+    ]
     e = e.dropna(subset=["peak_time"]).copy()
     e["lag_hours_from_peak"] = (e.first_cg_time - e.peak_time).dt.total_seconds() / 3600
     # Both first-CG timing and peak-intensity timing expressed as a fraction of
@@ -90,7 +99,10 @@ def run(out: Path) -> None:
     earlier = (e.cg_phase < e.peak_phase).mean() * 100
     n_over = int((e.cg_phase > 1).sum())
     if n_over:
-        print(f"Note: {n_over} events have cg_phase slightly > 1 even under the +1-day window; clipped for display.", flush=True)
+        print(
+            f"Note: {n_over} events have cg_phase slightly > 1 even under the +1-day window; clipped for display.",
+            flush=True,
+        )
 
     # Plotted at their true positions. peak_phase is quantised -- a 3-day event
     # only allows 0/4, 1/4, 2/4, 3/4 once the +1-day window is included -- so
@@ -103,7 +115,7 @@ def run(out: Path) -> None:
 
     lims = (0, 1)
     fig = plt.figure(figsize=(FULL_WIDTH, FULL_WIDTH))
-    gs = fig.add_gridspec(2, 2, width_ratios=[4, 1], height_ratios=[1, 4], wspace=.04, hspace=.04)
+    gs = fig.add_gridspec(2, 2, width_ratios=[4, 1], height_ratios=[1, 4], wspace=0.04, hspace=0.04)
     ax_main = fig.add_subplot(gs[1, 0])
     ax_top = fig.add_subplot(gs[0, 0], sharex=ax_main)
     ax_right = fig.add_subplot(gs[1, 1], sharey=ax_main)
@@ -125,16 +137,27 @@ def run(out: Path) -> None:
         (lag > 12, ORANGE, "^", "///"),
     ]
     for sel, color, marker, _ in classes:
-        ax_main.scatter(px[sel], py[sel], s=8, alpha=.35, color=color, marker=marker, linewidth=0)
+        ax_main.scatter(px[sel], py[sel], s=8, alpha=0.35, color=color, marker=marker, linewidth=0)
     ax_main.plot(lims, lims, "k--", lw=1, label="First CG at same phase as peak intensity")
-    ax_main.set(xlabel="Peak intensity: fraction of event duration since onset",
-                ylabel="First CG: fraction of event duration since onset", xlim=lims, ylim=lims)
-    ax_main.grid(alpha=.2)
+    ax_main.set(
+        xlabel="Peak intensity: fraction of event duration since onset",
+        ylabel="First CG: fraction of event duration since onset",
+        xlim=lims,
+        ylim=lims,
+    )
+    ax_main.grid(alpha=0.2)
 
-    ax_top.hist(px, bins=40, range=lims, color="#888888", alpha=.7)
-    ax_right.hist([py[sel] for sel, *_ in classes], bins=40, range=lims,
-                  color=[c for _, c, _, _ in classes], hatch=[h for *_, h in classes],
-                  alpha=.8, stacked=True, orientation="horizontal")
+    ax_top.hist(px, bins=40, range=lims, color="#888888", alpha=0.7)
+    ax_right.hist(
+        [py[sel] for sel, *_ in classes],
+        bins=40,
+        range=lims,
+        color=[c for _, c, _, _ in classes],
+        hatch=[h for *_, h in classes],
+        alpha=0.8,
+        stacked=True,
+        orientation="horizontal",
+    )
     for ax in (ax_top, ax_right):
         ax.tick_params(labelbottom=False, labelleft=False, length=0)
         for spine in ax.spines.values():
@@ -142,15 +165,22 @@ def run(out: Path) -> None:
     ax_top.set_ylabel("N events")
     ax_right.set_xlabel("N events")
 
-    save_figure(fig, 'first_CG_onset_and_peak_intensity_joint', run_dir=out, dpi=1200, bbox_inches="tight")
+    save_figure(
+        fig, "first_CG_onset_and_peak_intensity_joint", run_dir=out, dpi=1200, bbox_inches="tight"
+    )
     plt.close(fig)
 
-    e.to_csv(out / "first_cg/tables/confirmed_first_cg_peak_intensity_timing_events.csv", index=False)
+    e.to_csv(
+        out / "first_cg/tables/confirmed_first_cg_peak_intensity_timing_events.csv", index=False
+    )
     tab.to_csv(out / "first_cg/tables/confirmed_first_cg_peak_intensity_timing.csv", index=False)
     print(tab.to_string(index=False), flush=True)
     tied = 100 - later - earlier
-    print(f"CG after peak: {later:.1f}%, CG before peak: {earlier:.1f}%, "
-          f"exactly at the peak anchor (peak day 12 UTC): {tied:.1f}%", flush=True)
+    print(
+        f"CG after peak: {later:.1f}%, CG before peak: {earlier:.1f}%, "
+        f"exactly at the peak anchor (peak day 12 UTC): {tied:.1f}%",
+        flush=True,
+    )
     print(f"Wrote {figure_path('first_CG_onset_and_peak_intensity_joint', out)}")
     print(f"Wrote {out / 'first_cg/tables/confirmed_first_cg_peak_intensity_timing.csv'}")
 

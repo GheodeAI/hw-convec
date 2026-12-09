@@ -1,10 +1,11 @@
 """Three-hourly ERA5 fields and Stull wet-bulb temperature for the heatwave years."""
+
 import argparse
 import logging
 import os
+import sys
 import warnings
 from pathlib import Path
-import sys
 
 import dask
 import numpy as np
@@ -27,7 +28,6 @@ from common.wetbulb_heatwave_common import (
     wet_bulb_stull_c,
 )
 
-
 warnings.filterwarnings("ignore")
 
 DEFAULT_OUTPUT_DIR = str(ERA5_3HOURLY_DIR)
@@ -46,7 +46,9 @@ def parse_args():
             "and pressure-level NetCDF files."
         )
     )
-    parser.add_argument("--input-dir", default=DEFAULT_INPUT_DIR, help="Directory containing <year>/<group>/*.nc")
+    parser.add_argument(
+        "--input-dir", default=DEFAULT_INPUT_DIR, help="Directory containing <year>/<group>/*.nc"
+    )
     parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--start-year", type=int, default=DEFAULT_HEATWAVE_START_YEAR)
     parser.add_argument("--end-year", type=int, default=DEFAULT_HEATWAVE_END_YEAR)
@@ -133,7 +135,9 @@ def convergence(u, v):
 
 
 def moisture_flux_convergence(uq, vq):
-    return (-(horizontal_derivative_x(uq) + horizontal_derivative_y(vq))).rename("moisture_flux_convergence")
+    return (-(horizontal_derivative_x(uq) + horizontal_derivative_y(vq))).rename(
+        "moisture_flux_convergence"
+    )
 
 
 def set_attrs(da, long_name, units, **extra_attrs):
@@ -159,7 +163,9 @@ def build_single_level_dataset(instant):
         ),
         "cape": set_attrs(ds["cape"], "Convective available potential energy", "J kg**-1"),
         "cin": set_attrs(ds["cin"], "Convective inhibition", "J kg**-1"),
-        "tcwv": set_attrs(ds["tcwv"], "Total column vertically-integrated water vapour", "kg m**-2"),
+        "tcwv": set_attrs(
+            ds["tcwv"], "Total column vertically-integrated water vapour", "kg m**-2"
+        ),
     }
 
     out = xr.Dataset(data_vars)
@@ -191,7 +197,9 @@ def build_wind_shear_dataset(pressure):
     for bottom, top in ((925, 300), (850, 300), (850, 500)):
         shear = pressure_wind_shear(ds, bottom, top)
         if shear is not None:
-            data_vars[shear.name] = set_attrs(shear, f"{bottom}-{top} hPa wind shear magnitude", "m s**-1")
+            data_vars[shear.name] = set_attrs(
+                shear, f"{bottom}-{top} hPa wind shear magnitude", "m s**-1"
+            )
     return xr.Dataset(data_vars).astype({name: "float32" for name in data_vars})
 
 
@@ -199,13 +207,17 @@ def build_pressure_level_dataset(pressure):
     ds = standardize_time(pressure)
     moisture_flux_u = (ds["q"] * ds["u"]).rename("moisture_flux_u")
     moisture_flux_v = (ds["q"] * ds["v"]).rename("moisture_flux_v")
-    mfc = moisture_flux_convergence(moisture_flux_u, moisture_flux_v).rename("moisture_flux_convergence")
+    mfc = moisture_flux_convergence(moisture_flux_u, moisture_flux_v).rename(
+        "moisture_flux_convergence"
+    )
     omega = ds["w"].rename("omega")
 
     data_vars = {
         "z": ds["z"],
         "omega": set_attrs(omega, "Pressure-level vertical velocity", "Pa s**-1"),
-        "moisture_flux_convergence": set_attrs(mfc, "Pressure-level moisture flux convergence", "s**-1"),
+        "moisture_flux_convergence": set_attrs(
+            mfc, "Pressure-level moisture flux convergence", "s**-1"
+        ),
     }
 
     out = xr.Dataset(data_vars)

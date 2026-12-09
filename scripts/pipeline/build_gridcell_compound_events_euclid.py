@@ -4,26 +4,24 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import xarray as xr
 
-
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
-from common.paths import COMPOUND_EUCLID_DIR, DATA_DIR, WETBULB_HEATWAVES_DIR
 from common.heatwave_events import (
     build_heatwave_events,
     heatwave_path,
     nearest_index,
     open_sample_grid,
 )
-
+from common.paths import COMPOUND_EUCLID_DIR, DATA_DIR, WETBULB_HEATWAVES_DIR
 
 DEFAULT_EUCLID_DIR = DATA_DIR / "Euclid" / "monthly_nc"
 DEFAULT_OUTPUT_DIR = COMPOUND_EUCLID_DIR
@@ -89,7 +87,9 @@ def method_paths(args: argparse.Namespace) -> dict[str, Path]:
     return DEFAULT_METHODS
 
 
-def euclid_month_paths(euclid_dir: Path, start_year: int, end_year: int, pattern: str) -> list[Path]:
+def euclid_month_paths(
+    euclid_dir: Path, start_year: int, end_year: int, pattern: str
+) -> list[Path]:
     paths: list[Path] = []
     for year in range(start_year, end_year + 1):
         year_dir = euclid_dir / str(year)
@@ -124,7 +124,9 @@ def load_euclid_lightning_events(
             euclid_longitudes = ds["longitude"].values
             era5_lat_idx = nearest_index(era5_latitudes, euclid_latitudes[lat_idx])
             era5_lon_idx = nearest_index(era5_longitudes, euclid_longitudes[lon_idx])
-            cell_id = era5_lat_idx.astype(np.int32) * len(era5_longitudes) + era5_lon_idx.astype(np.int32)
+            cell_id = era5_lat_idx.astype(np.int32) * len(era5_longitudes) + era5_lon_idx.astype(
+                np.int32
+            )
 
             frame = pd.DataFrame(
                 {
@@ -134,15 +136,16 @@ def load_euclid_lightning_events(
                 }
             )
             frames.append(
-                frame.groupby(["cell_id", "TIME_EVENT"], as_index=False)
-                .agg(
+                frame.groupby(["cell_id", "TIME_EVENT"], as_index=False).agg(
                     n_lightning_gridcells=("flash_count", "size"),
                     total_flash_count=("flash_count", "sum"),
                 )
             )
 
     if not frames:
-        return pd.DataFrame(columns=["cell_id", "TIME_EVENT", "n_lightning_gridcells", "total_flash_count"])
+        return pd.DataFrame(
+            columns=["cell_id", "TIME_EVENT", "n_lightning_gridcells", "total_flash_count"]
+        )
 
     lightning = (
         pd.concat(frames, ignore_index=True)
@@ -157,7 +160,9 @@ def load_euclid_lightning_events(
     return lightning
 
 
-def attach_euclid_statistics(events: pd.DataFrame, lightning: pd.DataFrame, post_window_hours: float) -> pd.DataFrame:
+def attach_euclid_statistics(
+    events: pd.DataFrame, lightning: pd.DataFrame, post_window_hours: float
+) -> pd.DataFrame:
     events = events.copy()
     events["has_lightning"] = False
     events["has_precip"] = False
@@ -169,10 +174,14 @@ def attach_euclid_statistics(events: pd.DataFrame, lightning: pd.DataFrame, post
     # Must be tz-aware from the start: the per-row assignments below write
     # UTC-localized timestamps, which pandas >=2 refuses to put into a tz-naive
     # datetime64[ns] column (older pandas coerced silently).
-    events["first_convective_time"] = pd.Series(pd.NaT, index=events.index, dtype="datetime64[ns, UTC]")
+    events["first_convective_time"] = pd.Series(
+        pd.NaT, index=events.index, dtype="datetime64[ns, UTC]"
+    )
 
     lightning_groups = {
-        cell_id: group[["TIME_EVENT", "n_lightning_gridcells", "total_flash_count"]].sort_values("TIME_EVENT")
+        cell_id: group[["TIME_EVENT", "n_lightning_gridcells", "total_flash_count"]].sort_values(
+            "TIME_EVENT"
+        )
         for cell_id, group in lightning.groupby("cell_id", sort=False)
     }
 
@@ -206,11 +215,11 @@ def attach_euclid_statistics(events: pd.DataFrame, lightning: pd.DataFrame, post
             events.at[row_idx, "total_flash_count"] = total_flash_count
             events.at[row_idx, "first_convective_time"] = first_time
 
-    events["first_convective_time"] = pd.to_datetime(events["first_convective_time"], errors="coerce", utc=True)
+    events["first_convective_time"] = pd.to_datetime(
+        events["first_convective_time"], errors="coerce", utc=True
+    )
     events["lag_hours"] = (
-        (events["first_convective_time"] - events["start_time"])
-        .dt.total_seconds()
-        .div(3600.0)
+        (events["first_convective_time"] - events["start_time"]).dt.total_seconds().div(3600.0)
     )
     return events
 
@@ -256,16 +265,32 @@ def write_method_outputs(
     end_year: int,
     output_prefix: str,
 ) -> None:
-    methods = sorted(all_events["heatwave_event_id"].str.extract(r"^(90p(?:[0-9]+)?)")[0].dropna().unique())
+    methods = sorted(
+        all_events["heatwave_event_id"].str.extract(r"^(90p(?:[0-9]+)?)")[0].dropna().unique()
+    )
     for method in methods:
         all_method = all_events[all_events["heatwave_event_id"].str.startswith(method)].copy()
         compound_method = compound[compound["heatwave_event_id"].str.startswith(method)].copy()
-        all_path = output_dir / f"{output_prefix}_heatwave_lightning_event_stats_{method}_{start_year}_{end_year}.csv"
-        compound_path = output_dir / f"compound_{output_prefix}_heatwave_lightning_events_{method}_{start_year}_{end_year}.csv"
+        all_path = (
+            output_dir
+            / f"{output_prefix}_heatwave_lightning_event_stats_{method}_{start_year}_{end_year}.csv"
+        )
+        compound_path = (
+            output_dir
+            / f"compound_{output_prefix}_heatwave_lightning_events_{method}_{start_year}_{end_year}.csv"
+        )
         all_method.to_csv(all_path, index=False, encoding="utf-8", na_rep="", lineterminator="\n")
-        compound_method.to_csv(compound_path, index=False, encoding="utf-8", na_rep="", lineterminator="\n")
-        print(f"Wrote {method} EUCLID heatwave event stats: {all_path} ({len(all_method)} rows)", flush=True)
-        print(f"Wrote {method} EUCLID compound events: {compound_path} ({len(compound_method)} rows)", flush=True)
+        compound_method.to_csv(
+            compound_path, index=False, encoding="utf-8", na_rep="", lineterminator="\n"
+        )
+        print(
+            f"Wrote {method} EUCLID heatwave event stats: {all_path} ({len(all_method)} rows)",
+            flush=True,
+        )
+        print(
+            f"Wrote {method} EUCLID compound events: {compound_path} ({len(compound_method)} rows)",
+            flush=True,
+        )
 
 
 def main() -> None:
@@ -283,9 +308,14 @@ def main() -> None:
         longitudes,
         args.euclid_pattern,
     )
-    print(f"Loaded EUCLID hourly lightning records mapped to heatwave grid: {len(lightning)}", flush=True)
+    print(
+        f"Loaded EUCLID hourly lightning records mapped to heatwave grid: {len(lightning)}",
+        flush=True,
+    )
 
-    heatwaves = build_heatwave_events(methods, args.start_year, args.end_year, latitudes, longitudes)
+    heatwaves = build_heatwave_events(
+        methods, args.start_year, args.end_year, latitudes, longitudes
+    )
     print(f"Heatwave events before EUCLID matching: {len(heatwaves)}", flush=True)
 
     matched = attach_euclid_statistics(heatwaves, lightning, args.post_window_hours)
@@ -296,13 +326,23 @@ def main() -> None:
     compound_path = output_dir / args.compound_output
     all_events.to_csv(all_path, index=False, encoding="utf-8", na_rep="", lineterminator="\n")
     compound.to_csv(compound_path, index=False, encoding="utf-8", na_rep="", lineterminator="\n")
-    write_method_outputs(all_events, compound, output_dir, args.start_year, args.end_year, args.output_prefix)
+    write_method_outputs(
+        all_events, compound, output_dir, args.start_year, args.end_year, args.output_prefix
+    )
 
     print(f"Wrote all EUCLID heatwave event stats: {all_path} ({len(all_events)} rows)", flush=True)
     print(f"Wrote final EUCLID compound events: {compound_path} ({len(compound)} rows)", flush=True)
     if not compound.empty:
         print("EUCLID compound event totals by method:", flush=True)
-        print(compound.assign(method=compound["heatwave_event_id"].str.extract(r"^(90p(?:[0-9]+)?)")[0]).groupby("method").size().to_string(), flush=True)
+        print(
+            compound.assign(
+                method=compound["heatwave_event_id"].str.extract(r"^(90p(?:[0-9]+)?)")[0]
+            )
+            .groupby("method")
+            .size()
+            .to_string(),
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

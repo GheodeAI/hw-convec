@@ -25,20 +25,16 @@ from scipy.stats import norm
 from shapely.geometry import shape
 from shapely.strtree import STRtree
 
-
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 from common.config import RUN_DIR
 from common.fe_logit import FitResult, fit_absorbed_logit, residualize_exposure
 from common.geo import nearest_indices
+
 DEFAULT_HW_DIR = REPO / "processed" / "wetbulb" / "heatwaves" / "90p20"
 DEFAULT_CG_DIR = REPO / "data" / "Euclid" / "monthly_nc_cg"
 DEFAULT_SHAPEFILE = (
-    REPO
-    / "data"
-    / "shapefiles"
-    / "ne_10m_admin_0_countries"
-    / "ne_10m_admin_0_countries.shp"
+    REPO / "data" / "shapefiles" / "ne_10m_admin_0_countries" / "ne_10m_admin_0_countries.shp"
 )
 DEFAULT_OUTPUT_DIR = RUN_DIR / "occurrence" / "tables"
 
@@ -96,7 +92,9 @@ def validate_args(args: argparse.Namespace) -> None:
             raise FileNotFoundError(f"Missing {label}: {path}")
 
 
-def build_month_blocks(years: list[int], months: list[int]) -> tuple[list[MonthBlock], pd.DatetimeIndex]:
+def build_month_blocks(
+    years: list[int], months: list[int]
+) -> tuple[list[MonthBlock], pd.DatetimeIndex]:
     blocks: list[MonthBlock] = []
     all_dates: list[pd.DatetimeIndex] = []
     cursor = 0
@@ -143,7 +141,9 @@ def land_domain_mask(
     return in_hw_domain & on_land.reshape(lat2d.shape)
 
 
-def read_daily_cg(path: Path, expected_dates: pd.DatetimeIndex) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def read_daily_cg(
+    path: Path, expected_dates: pd.DatetimeIndex
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     with xr.open_dataset(path) as ds:
         times = pd.DatetimeIndex(ds["valid_time"].values)
         latitude = ds["latitude"].values
@@ -361,7 +361,11 @@ def main() -> None:
     years = list(range(args.start_year, args.end_year + 1))
     blocks, dates = build_month_blocks(years, args.months)
 
-    first_cg_path = args.cg_dir / str(args.start_year) / f"euclid_flash_cg_{args.start_year}_{args.months[0]:02d}.nc"
+    first_cg_path = (
+        args.cg_dir
+        / str(args.start_year)
+        / f"euclid_flash_cg_{args.start_year}_{args.months[0]:02d}.nc"
+    )
     first_hw_path = args.heatwave_dir / f"wetbulb_heatwave_{args.start_year}.nc"
     with xr.open_dataset(first_cg_path) as ds:
         cg_latitude = ds["latitude"].values
@@ -446,7 +450,9 @@ def main() -> None:
                     time=slice(expected_dates[0], expected_dates[-1])
                 )
                 if month_hw.sizes["time"] != expected_dates.size:
-                    raise ValueError(f"Heatwave dates do not match for {block.year}-{block.month:02d}")
+                    raise ValueError(
+                        f"Heatwave dates do not match for {block.year}-{block.month:02d}"
+                    )
                 daily_hw = np.asarray(month_hw.values[:, hw_lat_index, hw_lon_index], dtype=bool)
 
                 cg_cache[block.start : block.stop] = daily_cg

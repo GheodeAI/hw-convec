@@ -1,20 +1,22 @@
 """Fig S1: spatial climatology and trends of wet-bulb heatwave days over Europe."""
+
 import argparse
 import os
 import struct
+import sys
+import warnings
 from copy import copy
 from pathlib import Path as FsPath
-import sys
 
-import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
+import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
-from matplotlib.path import Path
 import numpy as np
-from scipy import stats as scipy_stats
 import xarray as xr
-import warnings
-warnings.filterwarnings('ignore')
+from matplotlib.path import Path
+from scipy import stats as scipy_stats
+
+warnings.filterwarnings("ignore")
 
 
 PROJECT_DIR = FsPath(__file__).resolve().parents[2]
@@ -32,7 +34,9 @@ TEN_M_COUNTRIES_SHAPEFILE = (
     / "ne_10m_admin_0_countries"
     / "ne_10m_admin_0_countries.shp"
 )
-DEFAULT_SHAPEFILE = str(TEN_M_COUNTRIES_SHAPEFILE if TEN_M_COUNTRIES_SHAPEFILE.exists() else COUNTRIES_SHAPEFILE)
+DEFAULT_SHAPEFILE = str(
+    TEN_M_COUNTRIES_SHAPEFILE if TEN_M_COUNTRIES_SHAPEFILE.exists() else COUNTRIES_SHAPEFILE
+)
 from common.style import FULL_WIDTH, apply_style, label_panels
 
 apply_style()
@@ -95,7 +99,9 @@ def parse_args():
         action="store_true",
         help="Calculate statistics over the ERA5-EUCLID CG latitude-longitude intersection.",
     )
-    parser.add_argument("--cg-dir", default=DEFAULT_CG_DIR, help="EUCLID CG monthly NetCDF directory.")
+    parser.add_argument(
+        "--cg-dir", default=DEFAULT_CG_DIR, help="EUCLID CG monthly NetCDF directory."
+    )
     parser.add_argument(
         "--season-start-month",
         type=int,
@@ -108,8 +114,12 @@ def parse_args():
         default=DEFAULT_SEASON_END_MONTH,
         help="Last month to include.",
     )
-    parser.add_argument("--no-land-mask", action="store_true", help="Use all grid cells, including ocean.")
-    parser.add_argument("--no-boundaries", action="store_true", help="Do not draw country boundaries.")
+    parser.add_argument(
+        "--no-land-mask", action="store_true", help="Use all grid cells, including ocean."
+    )
+    parser.add_argument(
+        "--no-boundaries", action="store_true", help="Do not draw country boundaries."
+    )
     return parser.parse_args()
 
 
@@ -143,9 +153,10 @@ def first_cg_file(cg_dir, start_year, end_year):
 
 
 def cg_intersection_bounds(input_dir, cg_dir, start_year, end_year):
-    with xr.open_dataset(heatwave_file(input_dir, start_year)) as era5, xr.open_dataset(
-        first_cg_file(cg_dir, start_year, end_year)
-    ) as cg:
+    with (
+        xr.open_dataset(heatwave_file(input_dir, start_year)) as era5,
+        xr.open_dataset(first_cg_file(cg_dir, start_year, end_year)) as cg,
+    ):
         lat_min = max(float(era5.latitude.min()), float(cg.latitude.min()))
         lat_max = min(float(era5.latitude.max()), float(cg.latitude.max()))
         lon_min = max(float(era5.longitude.min()), float(cg.longitude.min()))
@@ -222,7 +233,9 @@ def iter_shapefile_polygon_parts(path):
             for start, end in zip(parts[:-1], parts[1:]):
                 point_offset = points_start + start * 16
                 point_count = end - start
-                coords = np.frombuffer(content, dtype="<f8", count=point_count * 2, offset=point_offset)
+                coords = np.frombuffer(
+                    content, dtype="<f8", count=point_count * 2, offset=point_offset
+                )
                 if coords.size:
                     yield coords.reshape(-1, 2)
 
@@ -250,7 +263,11 @@ def build_land_mask(ds, shapefile):
         is_land |= Path(coords).contains_points(points, radius=1.0e-9)
 
     mask = is_land.reshape(lat.size, lon.size)
-    return xr.DataArray(mask, coords={"latitude": ds.latitude, "longitude": ds.longitude}, dims=("latitude", "longitude"))
+    return xr.DataArray(
+        mask,
+        coords={"latitude": ds.latitude, "longitude": ds.longitude},
+        dims=("latitude", "longitude"),
+    )
 
 
 def draw_boundaries(ax, shapefile, xlim, ylim):
@@ -299,7 +316,9 @@ def theil_sen_slope(annual: xr.DataArray, years: xr.DataArray) -> xr.DataArray:
     slopes = []
     for first in range(len(year_values) - 1):
         for second in range(first + 1, len(year_values)):
-            slopes.append((values[second] - values[first]) / (year_values[second] - year_values[first]))
+            slopes.append(
+                (values[second] - values[first]) / (year_values[second] - year_values[first])
+            )
     slope = np.nanmedian(np.stack(slopes, axis=0), axis=0)
     return xr.DataArray(
         slope.astype(np.float32),
@@ -319,7 +338,9 @@ def mann_kendall_p_values(annual: xr.DataArray) -> xr.DataArray:
 
     var_s = n * (n - 1.0) * (2.0 * n + 5.0) / 18.0
     with np.errstate(invalid="ignore", divide="ignore"):
-        z = np.where(s > 0, (s - 1.0) / np.sqrt(var_s), np.where(s < 0, (s + 1.0) / np.sqrt(var_s), 0.0))
+        z = np.where(
+            s > 0, (s - 1.0) / np.sqrt(var_s), np.where(s < 0, (s + 1.0) / np.sqrt(var_s), 0.0)
+        )
         p = 2.0 * scipy_stats.norm.sf(np.abs(z))
     p[(n < 2) | (var_s <= 0.0)] = np.nan
     return xr.DataArray(
@@ -397,7 +418,9 @@ def plot_stats(stats, args, shapefile=None):
         xlim = (float(data.longitude.min()), float(data.longitude.max()))
         ylim = (float(data.latitude.min()), float(data.latitude.max()))
         if "Theil-Sen slope" in title:
-            cmap = mcolors.LinearSegmentedColormap.from_list("difference_soft_continuous", DIFFERENCE_COLORS)
+            cmap = mcolors.LinearSegmentedColormap.from_list(
+                "difference_soft_continuous", DIFFERENCE_COLORS
+            )
         else:
             cmap = copy(plt.get_cmap("YlOrRd"))
         cmap.set_bad("white")
@@ -424,10 +447,8 @@ def plot_stats(stats, args, shapefile=None):
         cbar.set_label(colorbar_label(title))
     label_panels(fig, np.atleast_1d(axes).flat, "abc")
 
-
     if args.threshold == "90p+20" and args.season_start_month == 4 and args.season_end_month == 9:
-
-        save_figure(fig, 'wetbulb_heatwave_historical_spatial', dpi=600, bbox_inches="tight")
+        save_figure(fig, "wetbulb_heatwave_historical_spatial", dpi=600, bbox_inches="tight")
     plt.close(fig)
 
 

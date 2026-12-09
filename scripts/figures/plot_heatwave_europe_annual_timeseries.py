@@ -1,19 +1,21 @@
 """Fig S2: annual wet-bulb heatwave statistics averaged over the CG observation domain."""
+
 import argparse
 import os
 import struct
-from pathlib import Path as FsPath
 import sys
+import warnings
+from pathlib import Path as FsPath
 
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MaxNLocator
-from matplotlib.path import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from matplotlib.path import Path
+from matplotlib.ticker import MaxNLocator
 from scipy import stats
-import warnings
-warnings.filterwarnings('ignore')
+
+warnings.filterwarnings("ignore")
 
 
 PROJECT_DIR = FsPath(__file__).resolve().parents[2]
@@ -67,20 +69,32 @@ def parse_args():
         default=None,
         help="Override heatwave input directory. If omitted, it is inferred from --threshold.",
     )
-    parser.add_argument("--table-dir", default=DEFAULT_TABLE_DIR, help="Directory for output CSV tables.")
-    parser.add_argument("--shapefile", default=DEFAULT_SHAPEFILE, help="Country boundary shapefile path.")
+    parser.add_argument(
+        "--table-dir", default=DEFAULT_TABLE_DIR, help="Directory for output CSV tables."
+    )
+    parser.add_argument(
+        "--shapefile", default=DEFAULT_SHAPEFILE, help="Country boundary shapefile path."
+    )
     parser.add_argument(
         "--cg-domain",
         action="store_true",
         help="Calculate statistics over the ERA5-EUCLID CG latitude-longitude intersection.",
     )
-    parser.add_argument("--cg-dir", default=DEFAULT_CG_DIR, help="EUCLID CG monthly NetCDF directory.")
+    parser.add_argument(
+        "--cg-dir", default=DEFAULT_CG_DIR, help="EUCLID CG monthly NetCDF directory."
+    )
     parser.add_argument("--lat-min", type=float, default=None)
     parser.add_argument("--lat-max", type=float, default=None)
     parser.add_argument("--lon-min", type=float, default=None)
     parser.add_argument("--lon-max", type=float, default=None)
-    parser.add_argument("--no-land-mask", action="store_true", help="Use all grid cells in the file, including ocean.")
-    parser.add_argument("--no-csv", action="store_true", help="Do not save the annual statistics CSV.")
+    parser.add_argument(
+        "--no-land-mask",
+        action="store_true",
+        help="Use all grid cells in the file, including ocean.",
+    )
+    parser.add_argument(
+        "--no-csv", action="store_true", help="Do not save the annual statistics CSV."
+    )
     return parser.parse_args()
 
 
@@ -104,9 +118,10 @@ def first_cg_file(cg_dir, start_year, end_year):
 
 
 def cg_intersection_bounds(input_dir, cg_dir, start_year, end_year):
-    with xr.open_dataset(heatwave_file(input_dir, start_year)) as era5, xr.open_dataset(
-        first_cg_file(cg_dir, start_year, end_year)
-    ) as cg:
+    with (
+        xr.open_dataset(heatwave_file(input_dir, start_year)) as era5,
+        xr.open_dataset(first_cg_file(cg_dir, start_year, end_year)) as cg,
+    ):
         lat_min = max(float(era5.latitude.min()), float(cg.latitude.min()))
         lat_max = min(float(era5.latitude.max()), float(cg.latitude.max()))
         lon_min = max(float(era5.longitude.min()), float(cg.longitude.min()))
@@ -126,10 +141,14 @@ def select_bbox(ds, bounds):
 
 
 def override_bounds(bounds, args):
-    if not any(value is not None for value in (args.lat_min, args.lat_max, args.lon_min, args.lon_max)):
+    if not any(
+        value is not None for value in (args.lat_min, args.lat_max, args.lon_min, args.lon_max)
+    ):
         return bounds
     if bounds is None:
-        raise ValueError("Explicit latitude-longitude bounds require --cg-domain for this timeseries script.")
+        raise ValueError(
+            "Explicit latitude-longitude bounds require --cg-domain for this timeseries script."
+        )
     lat_min, lat_max, lon_min, lon_max = bounds
     return (
         lat_min if args.lat_min is None else args.lat_min,
@@ -173,7 +192,9 @@ def iter_shapefile_polygon_parts(path):
             for start, end in zip(parts[:-1], parts[1:]):
                 point_offset = points_start + start * 16
                 point_count = end - start
-                coords = np.frombuffer(content, dtype="<f8", count=point_count * 2, offset=point_offset)
+                coords = np.frombuffer(
+                    content, dtype="<f8", count=point_count * 2, offset=point_offset
+                )
                 if coords.size:
                     yield coords.reshape(-1, 2)
 
@@ -202,7 +223,11 @@ def build_land_mask(ds, shapefile):
         is_land |= Path(coords).contains_points(points, radius=1.0e-9)
 
     mask = is_land.reshape(lat.size, lon.size)
-    return xr.DataArray(mask, coords={"latitude": ds.latitude, "longitude": ds.longitude}, dims=("latitude", "longitude"))
+    return xr.DataArray(
+        mask,
+        coords={"latitude": ds.latitude, "longitude": ds.longitude},
+        dims=("latitude", "longitude"),
+    )
 
 
 def area_weights(ds):
@@ -216,7 +241,9 @@ def weighted_spatial_mean(data, weights):
 
 def weighted_event_duration_mean(duration_at_starts, weights):
     event_weights = xr.ones_like(duration_at_starts, dtype="float32") * weights
-    return duration_at_starts.weighted(event_weights).mean(("time", "latitude", "longitude"), skipna=True)
+    return duration_at_starts.weighted(event_weights).mean(
+        ("time", "latitude", "longitude"), skipna=True
+    )
 
 
 def weighted_time_space_mean(data, weights):
@@ -237,7 +264,9 @@ def year_stats(ds, land_mask=None):
     starts = event_start_mask(ds["heatwave_event_id"]).where(season, False)
     event_count = starts.sum("time")
     duration_at_starts = ds["heatwave_duration"].where(starts)
-    max_duration = ds["heatwave_duration"].where((ds["heatwave_event_id"] > 0) & season).max(skipna=True)
+    max_duration = (
+        ds["heatwave_duration"].where((ds["heatwave_event_id"] > 0) & season).max(skipna=True)
+    )
     heatwave_mask = ds["heatwave_day"].where(season, False).astype(bool)
     intensity = (ds["tw_daily_max"] - threshold_for_intensity(ds)).where(heatwave_mask)
 
@@ -245,14 +274,20 @@ def year_stats(ds, land_mask=None):
         heatwave_days = heatwave_days.where(land_mask)
         event_count = event_count.where(land_mask)
         duration_at_starts = duration_at_starts.where(land_mask)
-        max_duration = ds["heatwave_duration"].where((ds["heatwave_event_id"] > 0) & season & land_mask).max(skipna=True)
+        max_duration = (
+            ds["heatwave_duration"]
+            .where((ds["heatwave_event_id"] > 0) & season & land_mask)
+            .max(skipna=True)
+        )
         intensity = intensity.where(land_mask)
 
     return {
         "mean_heatwave_days": float(weighted_spatial_mean(heatwave_days, weights).item()),
         "mean_heatwave_intensity": float(weighted_time_space_mean(intensity, weights).item()),
         "mean_event_count": float(weighted_spatial_mean(event_count, weights).item()),
-        "mean_event_duration": float(weighted_event_duration_mean(duration_at_starts, weights).item()),
+        "mean_event_duration": float(
+            weighted_event_duration_mean(duration_at_starts, weights).item()
+        ),
         "max_event_duration": float(max_duration.item()),
     }
 
@@ -266,7 +301,13 @@ def collect_annual_stats(input_dir, years, shapefile, use_land_mask=True, bounds
         if not os.path.exists(path):
             raise FileNotFoundError(f"Missing heatwave file: {path}")
 
-        needed = ["heatwave_day", "heatwave_event_id", "heatwave_duration", "tw_daily_max", "threshold_90p"]
+        needed = [
+            "heatwave_day",
+            "heatwave_event_id",
+            "heatwave_duration",
+            "tw_daily_max",
+            "threshold_90p",
+        ]
         with xr.open_dataset(path) as ds_in:
             if "heatwave_threshold" in ds_in:
                 needed.append("heatwave_threshold")
@@ -326,10 +367,11 @@ def plot_annual_stats(df, threshold, domain_tag="europe"):
     label_panels(fig, np.atleast_1d(axes).flat, "ab")
 
     if domain_tag == "cg_domain" and threshold == "90p+20":
-
-        save_figure(fig, 'wetbulb_heatwave_cg_domain_annual_timeseries', dpi=1200, bbox_inches="tight")
+        save_figure(
+            fig, "wetbulb_heatwave_cg_domain_annual_timeseries", dpi=1200, bbox_inches="tight"
+        )
     plt.close(fig)
-    return figure_path('wetbulb_heatwave_cg_domain_annual_timeseries')
+    return figure_path("wetbulb_heatwave_cg_domain_annual_timeseries")
 
 
 def main():

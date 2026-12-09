@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Split regional events excluded for incomplete CG coverage into east-of-grid (beyond 32.94 E) and edge causes."""
+
 from __future__ import annotations
+
 import argparse
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -29,12 +32,16 @@ def main() -> None:
     outside = beyond_east | beyond_west | beyond_lat
 
     print(f"\nAmong the {len(excluded)} excluded events:")
-    print(f"  footprint reaches east of {CG_LON_MAX} E : {int(beyond_east.sum())}"
-          f"  ({beyond_east.mean()*100:.1f}%)")
+    print(
+        f"  footprint reaches east of {CG_LON_MAX} E : {int(beyond_east.sum())}"
+        f"  ({beyond_east.mean() * 100:.1f}%)"
+    )
     print(f"  reaches west of {CG_LON_MIN} E           : {int(beyond_west.sum())}")
     print(f"  reaches beyond the CG latitude range     : {int(beyond_lat.sum())}")
-    print(f"  entirely inside the CG bounding box      : {int((~outside).sum())}"
-          f"  ({(~outside).mean()*100:.1f}%)")
+    print(
+        f"  entirely inside the CG bounding box      : {int((~outside).sum())}"
+        f"  ({(~outside).mean() * 100:.1f}%)"
+    )
 
     inside = excluded[~outside]
     if len(inside):
@@ -46,11 +53,15 @@ def main() -> None:
     print("\nCentre longitude by group (quantiles):")
     for label, group in [("complete", e[complete]), ("incomplete", excluded)]:
         qs = np.percentile(group.center_longitude, [5, 25, 50, 75, 95])
-        print(f"  {label:<10s} " + ", ".join(f"p{q}={v:.1f}" for q, v in zip((5, 25, 50, 75, 95), qs)))
+        print(
+            f"  {label:<10s} " + ", ".join(f"p{q}={v:.1f}" for q, v in zip((5, 25, 50, 75, 95), qs))
+        )
 
     east_events = e[e.max_longitude > CG_LON_MAX]
-    print(f"\nEvents whose footprint reaches east of {CG_LON_MAX} E: {len(east_events)}"
-          f" ({len(east_events)/len(e)*100:.1f}% of all events)")
+    print(
+        f"\nEvents whose footprint reaches east of {CG_LON_MAX} E: {len(east_events)}"
+        f" ({len(east_events) / len(e) * 100:.1f}% of all events)"
+    )
     print(f"  of which excluded: {int((east_events.cg_coverage_fraction < 1).sum())}")
 
 

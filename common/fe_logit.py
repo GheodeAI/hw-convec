@@ -1,4 +1,5 @@
 """Binomial logit with absorbed cell-month effects, year effects and one exposure."""
+
 from __future__ import annotations
 
 import math
@@ -121,11 +122,7 @@ def fit_absorbed_logit(
             proposed_year = year_effects + step_scale * delta_year
             proposed_beta = beta + step_scale * delta_beta
             proposed_gamma = np.r_[0.0, proposed_year]
-            proposed_eta = (
-                proposed_alpha[group]
-                + proposed_gamma[year]
-                + proposed_beta * exposure
-            )
+            proposed_eta = proposed_alpha[group] + proposed_gamma[year] + proposed_beta * exposure
             proposed_ll = log_likelihood(successes, totals, proposed_eta)
             if proposed_ll >= current_ll - 1e-7:
                 accepted = True

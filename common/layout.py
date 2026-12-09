@@ -1,4 +1,5 @@
 """Locations of robustness checks associated with an analysis run."""
+
 from pathlib import Path
 
 from common.paths import OUTPUTS_DIR

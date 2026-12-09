@@ -3,16 +3,25 @@
 
 Reuses each threshold's rebuild from run_absolute_threshold_sweep.py; see docs/scripts.md.
 """
+
 from __future__ import annotations
+
 import argparse
 import sys
 from pathlib import Path
+
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from common.analysis_inputs import validate_run_inputs
-from common.config import SHARED_CLIMATOLOGY_DIR, SWEEP_RUN_ROOT as DEFAULT_LAND_RUN_ROOT, SWEEP_SUMMARY_DIR
-from common.sweep import REPO, SCRIPTS, DEFAULT_THRESHOLDS, method_label, run
+from common.config import (
+    SHARED_CLIMATOLOGY_DIR,
+    SWEEP_SUMMARY_DIR,
+)
+from common.config import (
+    SWEEP_RUN_ROOT as DEFAULT_LAND_RUN_ROOT,
+)
+from common.sweep import DEFAULT_THRESHOLDS, REPO, SCRIPTS, method_label, run
 
 DEFAULT_SUMMARY_PATH = SWEEP_SUMMARY_DIR / "environment_threshold_sensitivity_2006_2025.csv"
 
@@ -26,7 +35,16 @@ def step_coverage(run_dir: Path, threshold: float, dry_run: bool) -> None:
     if (run_dir / "checks/cg_coverage.csv").exists():
         print(f"[{label}] coverage already done, skipping")
         return
-    run([sys.executable, str(SCRIPTS / "pipeline/rebuild_compound_land.py"), "coverage", "--out", str(run_dir)], dry_run)
+    run(
+        [
+            sys.executable,
+            str(SCRIPTS / "pipeline/rebuild_compound_land.py"),
+            "coverage",
+            "--out",
+            str(run_dir),
+        ],
+        dry_run,
+    )
 
 
 def step_match(run_dir: Path, threshold: float, dry_run: bool) -> None:
@@ -34,7 +52,16 @@ def step_match(run_dir: Path, threshold: float, dry_run: bool) -> None:
     if (run_dir / "matching/baseline/match_pairs.csv").exists():
         print(f"[{label}] match already done, skipping")
         return
-    run([sys.executable, str(SCRIPTS / "pipeline/rebuild_compound_land.py"), "match", "--out", str(run_dir)], dry_run)
+    run(
+        [
+            sys.executable,
+            str(SCRIPTS / "pipeline/rebuild_compound_land.py"),
+            "match",
+            "--out",
+            str(run_dir),
+        ],
+        dry_run,
+    )
 
 
 def step_area_balance(run_dir: Path, threshold: float, dry_run: bool) -> Path:
@@ -44,8 +71,17 @@ def step_area_balance(run_dir: Path, threshold: float, dry_run: bool) -> Path:
     if target.exists():
         print(f"[{label}] area/year balance already done, skipping")
         return target
-    run([sys.executable, str(SCRIPTS / "pipeline/check_land_area_year_balance.py"),
-         "--source", str(run_dir), "--output", str(out_dir)], dry_run)
+    run(
+        [
+            sys.executable,
+            str(SCRIPTS / "pipeline/check_land_area_year_balance.py"),
+            "--source",
+            str(run_dir),
+            "--output",
+            str(out_dir),
+        ],
+        dry_run,
+    )
     return target
 
 
@@ -54,8 +90,17 @@ def step_prepare_confirmed(run_dir: Path, threshold: float, dry_run: bool) -> No
     if (run_dir / "first_cg/data/confirmed_anchors.parquet").exists():
         print(f"[{label}] confirmed anchors already done, skipping")
         return
-    run([sys.executable, str(SCRIPTS / "pipeline/prepare_confirmed_land.py"),
-         "--out", str(run_dir), "--method", label], dry_run)
+    run(
+        [
+            sys.executable,
+            str(SCRIPTS / "pipeline/prepare_confirmed_land.py"),
+            "--out",
+            str(run_dir),
+            "--method",
+            label,
+        ],
+        dry_run,
+    )
 
 
 def step_analyze_environment(run_dir: Path, threshold: float, dry_run: bool) -> None:
@@ -64,8 +109,17 @@ def step_analyze_environment(run_dir: Path, threshold: float, dry_run: bool) -> 
         print(f"[{label}] event environment anomalies already done, skipping")
         return
     SHARED_CLIMATOLOGY_DIR.mkdir(parents=True, exist_ok=True)
-    run([sys.executable, str(SCRIPTS / "pipeline/analyze_land_environment.py"),
-         "--out", str(run_dir), "--climatology-dir", str(SHARED_CLIMATOLOGY_DIR)], dry_run)
+    run(
+        [
+            sys.executable,
+            str(SCRIPTS / "pipeline/analyze_land_environment.py"),
+            "--out",
+            str(run_dir),
+            "--climatology-dir",
+            str(SHARED_CLIMATOLOGY_DIR),
+        ],
+        dry_run,
+    )
 
 
 def step_matching_ablation(run_dir: Path, threshold: float, dry_run: bool) -> Path:
@@ -75,8 +129,17 @@ def step_matching_ablation(run_dir: Path, threshold: float, dry_run: bool) -> Pa
     if target.exists():
         print(f"[{label}] matching ablation already done, skipping")
         return target
-    run([sys.executable, str(SCRIPTS / "pipeline/compare_land_matching_ablation.py"),
-         "--source", str(run_dir), "--output", str(out_dir)], dry_run)
+    run(
+        [
+            sys.executable,
+            str(SCRIPTS / "pipeline/compare_land_matching_ablation.py"),
+            "--source",
+            str(run_dir),
+            "--output",
+            str(out_dir),
+        ],
+        dry_run,
+    )
     return target
 
 
@@ -87,8 +150,17 @@ def step_year_fe(run_dir: Path, threshold: float, dry_run: bool) -> Path:
     if target.exists():
         print(f"[{label}] pair+year-FE regression already done, skipping")
         return target
-    run([sys.executable, str(SCRIPTS / "pipeline/fit_area_matched_year_fe.py"),
-         "--source", str(run_dir), "--output", str(out_dir)], dry_run)
+    run(
+        [
+            sys.executable,
+            str(SCRIPTS / "pipeline/fit_area_matched_year_fe.py"),
+            "--source",
+            str(run_dir),
+            "--output",
+            str(out_dir),
+        ],
+        dry_run,
+    )
     return target
 
 
@@ -122,7 +194,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
         "--skip-through",
-        choices=["coverage", "match", "area-balance", "prepare-confirmed", "environment", "ablation", "year-fe"],
+        choices=[
+            "coverage",
+            "match",
+            "area-balance",
+            "prepare-confirmed",
+            "environment",
+            "ablation",
+            "year-fe",
+        ],
         default=None,
         help="Skip stages up to and including this one for every threshold (for resuming manually).",
     )
@@ -132,7 +212,15 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     thresholds = sorted(args.thresholds)
-    order = ["coverage", "match", "area-balance", "prepare-confirmed", "environment", "ablation", "year-fe"]
+    order = [
+        "coverage",
+        "match",
+        "area-balance",
+        "prepare-confirmed",
+        "environment",
+        "ablation",
+        "year-fe",
+    ]
     start = order.index(args.skip_through) + 1 if args.skip_through else 0
 
     for threshold in thresholds:

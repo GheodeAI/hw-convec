@@ -3,7 +3,9 @@
 
 Drives the main pipeline scripts once per threshold and resumes completed stages; see docs/scripts.md.
 """
+
 from __future__ import annotations
+
 import argparse
 import json
 import sys
@@ -13,8 +15,18 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from common.analysis_inputs import validate_run_inputs
-from common.config import CG as DEFAULT_EUCLID_CG_DIR, HW as DEFAULT_HEATWAVE_BASE, SWEEP_RUN_ROOT, SWEEP_SUMMARY_DIR, heatwave_dir
-from common.sweep import REPO, SCRIPTS, DEFAULT_THRESHOLDS, method_label, run
+from common.config import (
+    CG as DEFAULT_EUCLID_CG_DIR,
+)
+from common.config import (
+    HW as DEFAULT_HEATWAVE_BASE,
+)
+from common.config import (
+    SWEEP_RUN_ROOT,
+    SWEEP_SUMMARY_DIR,
+    heatwave_dir,
+)
+from common.sweep import DEFAULT_THRESHOLDS, REPO, SCRIPTS, method_label, run
 
 HEATWAVE_START_YEAR = 2006
 HEATWAVE_END_YEAR = 2025
@@ -40,32 +52,47 @@ def heatwave_files_complete(threshold: float) -> bool:
 def step_build_heatwave_files(thresholds: list[float], dry_run: bool) -> None:
     missing = [t for t in thresholds if not heatwave_files_complete(t)]
     if not missing:
-        print("Heatwave files already exist for all thresholds, skipping build_wetbulb_heatwaves.py")
+        print(
+            "Heatwave files already exist for all thresholds, skipping build_wetbulb_heatwaves.py"
+        )
         return
     cmd = [
         sys.executable,
         str(SCRIPTS / "pipeline/build_wetbulb_heatwaves.py"),
-        "--output-dir", str(DEFAULT_HEATWAVE_BASE),
-        "--absolute-tw-thresholds", *[repr(t) for t in missing],
+        "--output-dir",
+        str(DEFAULT_HEATWAVE_BASE),
+        "--absolute-tw-thresholds",
+        *[repr(t) for t in missing],
     ]
     run(cmd, dry_run)
 
 
 def step_old_catalogue(threshold: float, dry_run: bool) -> Path:
     label = method_label(threshold)
-    out_path = DEFAULT_OLD_CATALOGUE_DIR / f"regional_cg_heatwave_lightning_events_{label}_2006_2025.csv"
+    out_path = (
+        DEFAULT_OLD_CATALOGUE_DIR / f"regional_cg_heatwave_lightning_events_{label}_2006_2025.csv"
+    )
     if out_path.exists():
-        print(f"[{label}] old unmasked catalogue already exists, skipping build_regional_compound_events_euclid.py")
+        print(
+            f"[{label}] old unmasked catalogue already exists, skipping build_regional_compound_events_euclid.py"
+        )
         return out_path
     cmd = [
         sys.executable,
         str(SCRIPTS / "pipeline/build_regional_compound_events_euclid.py"),
-        "--euclid-dir", str(DEFAULT_EUCLID_CG_DIR),
-        "--euclid-pattern", "euclid_flash_cg_*.nc",
-        "--output-dir", str(DEFAULT_OLD_CATALOGUE_DIR),
-        "--output-prefix", "cg",
-        "--tables-dir", str(DEFAULT_OLD_CATALOGUE_DIR / "tables"),
-        "--method", label, str(heatwave_dir_for(threshold)),
+        "--euclid-dir",
+        str(DEFAULT_EUCLID_CG_DIR),
+        "--euclid-pattern",
+        "euclid_flash_cg_*.nc",
+        "--output-dir",
+        str(DEFAULT_OLD_CATALOGUE_DIR),
+        "--output-prefix",
+        "cg",
+        "--tables-dir",
+        str(DEFAULT_OLD_CATALOGUE_DIR / "tables"),
+        "--method",
+        label,
+        str(heatwave_dir_for(threshold)),
     ]
     run(cmd, dry_run)
     return out_path
@@ -83,8 +110,10 @@ def step_rebuild_land(threshold: float, dry_run: bool) -> Path:
         sys.executable,
         str(SCRIPTS / "pipeline/rebuild_compound_land.py"),
         "rebuild",
-        "--out", str(run_dir),
-        "--method", label,
+        "--out",
+        str(run_dir),
+        "--method",
+        label,
     ]
     run(cmd, dry_run)
     return run_dir
@@ -99,7 +128,8 @@ def step_fit_intensity(run_dir: Path, threshold: float, dry_run: bool) -> Path:
     cmd = [
         sys.executable,
         str(SCRIPTS / "pipeline/fit_land_intensity.py"),
-        "--out", str(run_dir),
+        "--out",
+        str(run_dir),
     ]
     run(cmd, dry_run)
     return diagnostics
@@ -118,9 +148,12 @@ def step_fit_fixed_effects(run_dir: Path, threshold: float, dry_run: bool) -> Pa
     cmd = [
         sys.executable,
         str(SCRIPTS / "pipeline/fit_cg_heatwave_fixed_effects.py"),
-        "--method", label,
-        "--heatwave-dir", str(heatwave_dir_for(threshold)),
-        "--output-dir", str(output_dir),
+        "--method",
+        label,
+        "--heatwave-dir",
+        str(heatwave_dir_for(threshold)),
+        "--output-dir",
+        str(output_dir),
     ]
     run(cmd, dry_run)
     return summary_path
@@ -134,12 +167,15 @@ def step_report_margins(run_dir: Path, threshold: float, dry_run: bool) -> Path:
     out_dir = run_dir / "occurrence"
     effects_path = out_dir / "tables/adjusted_effects_95CI.csv"
     if effects_path.exists():
-        print(f"[{label}] adjusted_effects_95CI.csv already exists, skipping report_warmseason_fe_margins.py")
+        print(
+            f"[{label}] adjusted_effects_95CI.csv already exists, skipping report_warmseason_fe_margins.py"
+        )
         return effects_path
     cmd = [
         sys.executable,
         str(SCRIPTS / "pipeline/report_warmseason_fe_margins.py"),
-        "--source", str(run_dir),
+        "--source",
+        str(run_dir),
     ]
     run(cmd, dry_run)
     return effects_path
@@ -156,8 +192,10 @@ def collect_and_plot(thresholds: list[float], dry_run: bool) -> None:
         effects_path = run_dir / "occurrence/tables/adjusted_effects_95CI.csv"
         diagnostics_path = run_dir / "intensity/tables/quintile_diagnostics.json"
         if not effects_path.exists() or not diagnostics_path.exists():
-            print(f"[{label}] missing outputs, skipping in summary (effects={effects_path.exists()}, "
-                  f"quintile={diagnostics_path.exists()})")
+            print(
+                f"[{label}] missing outputs, skipping in summary (effects={effects_path.exists()}, "
+                f"quintile={diagnostics_path.exists()})"
+            )
             continue
         effects = pd.read_csv(effects_path).set_index("metric")
         ratio = effects.loc["occurrence_ratio"]
@@ -199,11 +237,12 @@ def collect_and_plot(thresholds: list[float], dry_run: bool) -> None:
     print(f"Wrote {summary_path}")
 
 
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--thresholds", type=float, nargs="+", default=DEFAULT_THRESHOLDS)
-    parser.add_argument("--dry-run", action="store_true", help="Print commands without running them.")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Print commands without running them."
+    )
     parser.add_argument(
         "--skip-through",
         choices=["heatwave", "old-catalogue", "rebuild", "intensity", "fixed-effects", "margins"],

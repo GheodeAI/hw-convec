@@ -3,6 +3,7 @@
 
 Full-domain refits are checked against the main analysis first; see docs/scripts.md.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -12,19 +13,21 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from pyproj import Transformer
 from matplotlib.path import Path as PolygonPath
+from pyproj import Transformer
 from scipy.special import expit
 from scipy.stats import norm
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts" / "pipeline"))
+from fit_land_intensity import fit as fit_intensity
+from fit_land_intensity import influence
+
 from common.analysis_inputs import input_path
 from common.config import RUN_DIR
 from common.fe_logit import fit_absorbed_logit
 from common.layout import sensitivity_dir
-from fit_land_intensity import fit as fit_intensity, influence
 
 YEARS = list(range(2006, 2026))
 MONTHS = list(range(4, 10))
@@ -71,18 +74,28 @@ def core_outline_latlon(points_per_edge: int = 50) -> tuple[np.ndarray, np.ndarr
         t = np.linspace(0, 1, points_per_edge, endpoint=False)
         xs.append(start[0] + t * (stop[0] - start[0]))
         ys.append(start[1] + t * (stop[1] - start[1]))
-    lon, lat = to_geo.transform(np.concatenate(xs + [vertices[:1, 0]]), np.concatenate(ys + [vertices[:1, 1]]))
+    lon, lat = to_geo.transform(
+        np.concatenate(xs + [vertices[:1, 0]]), np.concatenate(ys + [vertices[:1, 1]])
+    )
     return np.asarray(lon), np.asarray(lat)
 
 
 # ---------------------------------------------------------- occurrence model
-def load_daily(source: Path, cells: np.ndarray) -> list[tuple[pd.DatetimeIndex, np.ndarray, np.ndarray]]:
+def load_daily(
+    source: Path, cells: np.ndarray
+) -> list[tuple[pd.DatetimeIndex, np.ndarray, np.ndarray]]:
     daily = []
     for year in YEARS:
         with np.load(input_path(source, f"daily_{year}.npz")) as d:
             dates = pd.DatetimeIndex(d["dates"])
             keep = (dates.month >= MONTHS[0]) & (dates.month <= MONTHS[-1])
-            daily.append((dates[keep], d["hw"][keep][:, cells].astype(bool), d["cg"][keep][:, cells].astype(bool)))
+            daily.append(
+                (
+                    dates[keep],
+                    d["hw"][keep][:, cells].astype(bool),
+                    d["cg"][keep][:, cells].astype(bool),
+                )
+            )
         print("Loaded", year, flush=True)
     return daily
 
@@ -163,7 +176,9 @@ def occurrence(daily) -> tuple[pd.DataFrame, dict]:
             yday = cg[mask][:, keep].astype(float)
             residual = yday - expit(fit.alpha[fi][None, :] + gamma[yi] + fit.beta * hday)
             vy = vb[yi - 1] if yi > 0 else np.zeros(3)
-            infl = (va[fi][None, :, :] + vy[None, None, :] + hday[:, :, None] * vb[k - 1]) * residual[:, :, None]
+            infl = (
+                va[fi][None, :, :] + vy[None, None, :] + hday[:, :, None] * vb[k - 1]
+            ) * residual[:, :, None]
             cell_scores[keep] += infl.sum(0)
             date_scores.append(infl.sum(1))
             flat = infl.reshape(-1, 3)
@@ -196,8 +211,16 @@ def occurrence(daily) -> tuple[pd.DataFrame, dict]:
             lower, upper = np.exp(np.log(value) + np.array([-1, 1]) * Z975 * se)
         else:
             lower, upper = value + np.array([-1, 1]) * Z975 * se
-        rows.append(dict(metric=name, estimate=value, ci95_lower=lower, ci95_upper=upper,
-                         se_on_log_scale=se if logscale else np.nan, se=se * value if logscale else se))
+        rows.append(
+            dict(
+                metric=name,
+                estimate=value,
+                ci95_lower=lower,
+                ci95_upper=upper,
+                se_on_log_scale=se if logscale else np.nan,
+                se=se * value if logscale else se,
+            )
+        )
     sample = dict(
         land_cells=nc,
         original_records=int(n.sum()),
@@ -242,10 +265,16 @@ def intensity(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         c = [year[year > 0] - 1, np.full(nobs, ky - 1)]
         v = [np.ones(np.sum(year > 0)), duration]
         if ordered:
-            r.append(row); c.append(np.full(nobs, ky)); v.append(q.astype(float) - 1)
+            r.append(row)
+            c.append(np.full(nobs, ky))
+            v.append(q.astype(float) - 1)
         else:
-            r.append(row[q > 1]); c.append(ky + q[q > 1] - 2); v.append(np.ones(np.sum(q > 1)))
-        return sparse.csr_matrix((np.concatenate(v), (np.concatenate(r), np.concatenate(c))), shape=(nobs, ky + kq))
+            r.append(row[q > 1])
+            c.append(ky + q[q > 1] - 2)
+            v.append(np.ones(np.sum(q > 1)))
+        return sparse.csr_matrix(
+            (np.concatenate(v), (np.concatenate(r), np.concatenate(c))), shape=(nobs, ky + kq)
+        )
 
     z = design()
     y = df.cg.to_numpy(float)
@@ -274,8 +303,16 @@ def intensity(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     margins = np.asarray(margins)
     diff = margins[4] - margins[0]
     dse = float(np.sqrt(covariance[4, 4] + covariance[0, 0] - 2 * covariance[4, 0]))
-    table = pd.DataFrame(dict(q=np.arange(1, 6), n=np.bincount(q, minlength=6)[1:], adjusted_probability=margins,
-                              se=se[:5], ci95_lower=margins - 1.96 * se[:5], ci95_upper=margins + 1.96 * se[:5]))
+    table = pd.DataFrame(
+        dict(
+            q=np.arange(1, 6),
+            n=np.bincount(q, minlength=6)[1:],
+            adjusted_probability=margins,
+            se=se[:5],
+            ci95_lower=margins - 1.96 * se[:5],
+            ci95_upper=margins + 1.96 * se[:5],
+        )
+    )
     del infl
 
     zo = design(True)
@@ -285,7 +322,7 @@ def intensity(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     grad_b[-1] = 1
     oi = influence(g, zo, aa, bb, ss, rr, grad_a, grad_b)[:, 0]
     oscore = np.bincount(eg, weights=oi)
-    ose = float(np.sqrt(np.sum(oscore ** 2) * ne / (ne - 1)))
+    ose = float(np.sqrt(np.sum(oscore**2) * ne / (ne - 1)))
     beta = float(co[-1])
     summary = dict(
         retained_n=nobs,
@@ -313,34 +350,60 @@ def check_occurrence(full: pd.DataFrame, out: Path) -> None:
     mine = full.set_index("metric")
     for column in ["estimate", "ci95_lower", "ci95_upper"]:
         if not np.allclose(mine.loc[saved.index, column], saved[column], rtol=1e-6, atol=0):
-            raise AssertionError(f"Full-domain occurrence {column} does not reproduce the main analysis")
+            raise AssertionError(
+                f"Full-domain occurrence {column} does not reproduce the main analysis"
+            )
     print("Full-domain occurrence margins reproduce adjusted_effects_95CI.csv", flush=True)
 
 
 def check_intensity(table: pd.DataFrame, summary: dict, out: Path) -> None:
     saved = pd.read_csv(out / "intensity/tables/quintile_adjusted.csv")
-    if not np.allclose(table.adjusted_probability, saved.adjusted_probability, rtol=1e-6, atol=0) or not np.allclose(
-        table.se, saved.se, rtol=1e-6, atol=0
-    ):
-        raise AssertionError("Full-domain intensity quintiles do not reproduce quintile_adjusted.csv")
+    if not np.allclose(
+        table.adjusted_probability, saved.adjusted_probability, rtol=1e-6, atol=0
+    ) or not np.allclose(table.se, saved.se, rtol=1e-6, atol=0):
+        raise AssertionError(
+            "Full-domain intensity quintiles do not reproduce quintile_adjusted.csv"
+        )
     diagnostics = json.loads((out / "intensity/tables/quintile_diagnostics.json").read_text())
     for key in ["q5_minus_q1", "ordered_beta", "ordered_beta_se"]:
         if not np.isclose(summary[key], diagnostics[key], rtol=1e-6, atol=0):
-            raise AssertionError(f"Full-domain intensity {key} does not reproduce quintile_diagnostics.json")
-    print("Full-domain intensity model reproduces quintile_adjusted.csv and quintile_diagnostics.json", flush=True)
+            raise AssertionError(
+                f"Full-domain intensity {key} does not reproduce quintile_diagnostics.json"
+            )
+    print(
+        "Full-domain intensity model reproduces quintile_adjusted.csv and quintile_diagnostics.json",
+        flush=True,
+    )
 
 
 # ------------------------------------------------------------------ outputs
 def plot_mask(latitude, longitude, core, path: Path) -> None:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     lon, lat = core_outline_latlon()
     fig, ax = plt.subplots(figsize=(5, 5))
     # Square markers about one cell wide; sub-pixel dots alias into stripes.
-    ax.scatter(longitude[~core], latitude[~core], s=1.0, marker="s", color="0.8", linewidths=0, rasterized=True)
-    ax.scatter(longitude[core], latitude[core], s=1.0, marker="s", color="#1b9e77", linewidths=0, rasterized=True)
+    ax.scatter(
+        longitude[~core],
+        latitude[~core],
+        s=1.0,
+        marker="s",
+        color="0.8",
+        linewidths=0,
+        rasterized=True,
+    )
+    ax.scatter(
+        longitude[core],
+        latitude[core],
+        s=1.0,
+        marker="s",
+        color="#1b9e77",
+        linewidths=0,
+        rasterized=True,
+    )
     ax.plot(lon, lat, color="k", lw=0.8)
     ax.set_xlabel("Longitude (°E)")
     ax.set_ylabel("Latitude (°N)")
@@ -350,10 +413,16 @@ def plot_mask(latitude, longitude, core, path: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--out", type=Path, default=RUN_DIR, help="Main-analysis run directory.")
-    parser.add_argument("--output", type=Path, default=None,
-                        help="Output directory (default: <sensitivity dir of the run>/euclid_core).")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Output directory (default: <sensitivity dir of the run>/euclid_core).",
+    )
     args = parser.parse_args()
     out = args.out
     target = args.output or sensitivity_dir(out) / "euclid_core"
@@ -365,11 +434,15 @@ def main() -> None:
         longitude = grid["cg_longitude"][ilon]
     core = core_mask(latitude, longitude)
     core_cells = np.flatnonzero(core)
-    print(f"EUCLID core: {core.sum():,} of {core.size:,} land cells "
-          f"({latitude[core].min():.2f}–{latitude[core].max():.2f}°N, "
-          f"{longitude[core].min():.2f}–{longitude[core].max():.2f}°E)", flush=True)
-    pd.DataFrame(dict(cell_id=core_cells, latitude=latitude[core], longitude=longitude[core])).to_csv(
-        target / "core_cells.csv", index=False)
+    print(
+        f"EUCLID core: {core.sum():,} of {core.size:,} land cells "
+        f"({latitude[core].min():.2f}–{latitude[core].max():.2f}°N, "
+        f"{longitude[core].min():.2f}–{longitude[core].max():.2f}°E)",
+        flush=True,
+    )
+    pd.DataFrame(
+        dict(cell_id=core_cells, latitude=latitude[core], longitude=longitude[core])
+    ).to_csv(target / "core_cells.csv", index=False)
     plot_mask(latitude, longitude, core, target / "core_mask.png")
 
     # Occurrence: full domain (validation) then core.
@@ -380,20 +453,27 @@ def main() -> None:
             check_occurrence(table, out)
         effects.append(table.assign(domain=domain))
         samples.append(dict(domain=domain, **sample))
-    effects = pd.concat(effects)[["domain", "metric", "estimate", "ci95_lower", "ci95_upper", "se", "se_on_log_scale"]]
+    effects = pd.concat(effects)[
+        ["domain", "metric", "estimate", "ci95_lower", "ci95_upper", "se", "se_on_log_scale"]
+    ]
     effects.to_csv(target / "occurrence_effects.csv", index=False)
     pd.DataFrame(samples).to_csv(target / "occurrence_sample.csv", index=False)
 
     # Intensity: full domain (validation) then core, full-domain quintile edges.
     sample = pd.read_parquet(out / "intensity/data/intensity_sample.parquet")
     quintiles, summaries = [], []
-    for domain, rows in [("full", np.ones(len(sample), dtype=bool)), ("core", core[sample.cell.to_numpy()])]:
+    for domain, rows in [
+        ("full", np.ones(len(sample), dtype=bool)),
+        ("core", core[sample.cell.to_numpy()]),
+    ]:
         table, summary = intensity(sample.loc[rows].reset_index(drop=True))
         if domain == "full":
             check_intensity(table, summary, out)
         quintiles.append(table.assign(domain=domain))
         summaries.append(dict(domain=domain, input_n=int(rows.sum()), **summary))
-    quintiles = pd.concat(quintiles)[["domain", "q", "n", "adjusted_probability", "se", "ci95_lower", "ci95_upper"]]
+    quintiles = pd.concat(quintiles)[
+        ["domain", "q", "n", "adjusted_probability", "se", "ci95_lower", "ci95_upper"]
+    ]
     quintiles.to_csv(target / "intensity_quintiles.csv", index=False)
     summaries = pd.DataFrame(summaries)
     summaries.to_csv(target / "intensity_summary.csv", index=False)
@@ -405,27 +485,29 @@ def main() -> None:
         sm = next(s for s in samples if s["domain"] == domain)
         it = summaries.set_index("domain").loc[domain]
         qt = quintiles[quintiles.domain == domain].set_index("q")
-        rows.append(dict(
-            domain=domain,
-            land_cells=sm["land_cells"],
-            occurrence_retained_records=sm["retained_records"],
-            p_cg_nonheatwave=e.loc["p_nonheatwave", "estimate"],
-            p_cg_heatwave=e.loc["p_heatwave", "estimate"],
-            occurrence_ratio=e.loc["occurrence_ratio", "estimate"],
-            occurrence_ratio_ci95=f"{e.loc['occurrence_ratio', 'ci95_lower']:.3f}–{e.loc['occurrence_ratio', 'ci95_upper']:.3f}",
-            probability_difference=e.loc["probability_difference", "estimate"],
-            probability_difference_ci95=f"{e.loc['probability_difference', 'ci95_lower']:.4f}–{e.loc['probability_difference', 'ci95_upper']:.4f}",
-            odds_ratio=e.loc["odds_ratio", "estimate"],
-            odds_ratio_ci95=f"{e.loc['odds_ratio', 'ci95_lower']:.3f}–{e.loc['odds_ratio', 'ci95_upper']:.3f}",
-            intensity_retained_n=int(it.retained_n),
-            intensity_event_clusters=int(it.regional_event_clusters),
-            p_cg_q1=qt.loc[1, "adjusted_probability"],
-            p_cg_q5=qt.loc[5, "adjusted_probability"],
-            q5_minus_q1=it.q5_minus_q1,
-            q5_minus_q1_ci95=f"{it.q5_minus_q1_ci95_lower:.4f}–{it.q5_minus_q1_ci95_upper:.4f}",
-            ordered_or_per_quintile=it.ordered_or,
-            ordered_or_ci95=f"{it.ordered_or_ci95_lower:.3f}–{it.ordered_or_ci95_upper:.3f}",
-        ))
+        rows.append(
+            dict(
+                domain=domain,
+                land_cells=sm["land_cells"],
+                occurrence_retained_records=sm["retained_records"],
+                p_cg_nonheatwave=e.loc["p_nonheatwave", "estimate"],
+                p_cg_heatwave=e.loc["p_heatwave", "estimate"],
+                occurrence_ratio=e.loc["occurrence_ratio", "estimate"],
+                occurrence_ratio_ci95=f"{e.loc['occurrence_ratio', 'ci95_lower']:.3f}–{e.loc['occurrence_ratio', 'ci95_upper']:.3f}",
+                probability_difference=e.loc["probability_difference", "estimate"],
+                probability_difference_ci95=f"{e.loc['probability_difference', 'ci95_lower']:.4f}–{e.loc['probability_difference', 'ci95_upper']:.4f}",
+                odds_ratio=e.loc["odds_ratio", "estimate"],
+                odds_ratio_ci95=f"{e.loc['odds_ratio', 'ci95_lower']:.3f}–{e.loc['odds_ratio', 'ci95_upper']:.3f}",
+                intensity_retained_n=int(it.retained_n),
+                intensity_event_clusters=int(it.regional_event_clusters),
+                p_cg_q1=qt.loc[1, "adjusted_probability"],
+                p_cg_q5=qt.loc[5, "adjusted_probability"],
+                q5_minus_q1=it.q5_minus_q1,
+                q5_minus_q1_ci95=f"{it.q5_minus_q1_ci95_lower:.4f}–{it.q5_minus_q1_ci95_upper:.4f}",
+                ordered_or_per_quintile=it.ordered_or,
+                ordered_or_ci95=f"{it.ordered_or_ci95_lower:.3f}–{it.ordered_or_ci95_upper:.3f}",
+            )
+        )
     comparison = pd.DataFrame(rows)
     comparison.to_csv(target / "full_vs_core.csv", index=False)
 
@@ -436,13 +518,15 @@ def main() -> None:
         core_land_cells=int(core.sum()),
         full_land_cells=int(core.size),
         occurrence_model="Unchanged from the main analysis (report_warmseason_fe_margins.py): cell-month + year FE logit, "
-                         "retention filters re-applied within the core, two-way cell + UTC-date CR1 delta-method CIs",
+        "retention filters re-applied within the core, two-way cell + UTC-date CR1 delta-method CIs",
         intensity_model="Unchanged from fit_land_intensity.py: categorical and ordered quintile FE logits, regional-event "
-                        "CR1 clusters; quintile edges fixed at the full-domain edges; events crossing the core boundary keep only "
-                        "their in-core cell-days",
+        "CR1 clusters; quintile edges fixed at the full-domain edges; events crossing the core boundary keep only "
+        "their in-core cell-days",
         validation="Full-domain refits reproduce the saved main-analysis margins, CIs and intensity estimates (rtol 1e-6)",
     )
-    (target / "definition.json").write_text(json.dumps(definition, indent=2, ensure_ascii=False) + "\n")
+    (target / "definition.json").write_text(
+        json.dumps(definition, indent=2, ensure_ascii=False) + "\n"
+    )
     with pd.option_context("display.width", 200, "display.max_columns", None):
         print(comparison.T.to_string(header=False), flush=True)
     print(f"Wrote {target}", flush=True)

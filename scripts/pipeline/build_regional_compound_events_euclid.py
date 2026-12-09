@@ -4,28 +4,26 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import xarray as xr
 from scipy import ndimage
 
-
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
-from common.paths import COMPOUND_EUCLID_DIR, MAIN_ANALYSIS_DIR, DATA_DIR, WETBULB_HEATWAVES_DIR
-from scripts.pipeline.build_gridcell_compound_events_euclid import load_euclid_lightning_events
 from common.heatwave_events import (
     connectivity_structure,
     heatwave_path,
     load_grid,
     load_heatwave_mask,
 )
-
+from common.paths import COMPOUND_EUCLID_DIR, DATA_DIR, MAIN_ANALYSIS_DIR, WETBULB_HEATWAVES_DIR
+from scripts.pipeline.build_gridcell_compound_events_euclid import load_euclid_lightning_events
 
 DEFAULT_EUCLID_DIR = DATA_DIR / "Euclid" / "monthly_nc"
 DEFAULT_OUTPUT_DIR = COMPOUND_EUCLID_DIR
@@ -102,7 +100,9 @@ def method_paths(args: argparse.Namespace) -> dict[str, Path]:
     return DEFAULT_METHODS
 
 
-def lightning_groups(lightning: pd.DataFrame) -> dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]]:
+def lightning_groups(
+    lightning: pd.DataFrame,
+) -> dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]]:
     groups = {}
     for cell_id, group in lightning.groupby("cell_id", sort=False):
         ordered = group.sort_values("TIME_EVENT")
@@ -190,7 +190,11 @@ def regional_events_for_method(
         cell_ids = np.unique(absolute_y.astype(np.int64) * nlon + absolute_x.astype(np.int64))
 
         start_time = pd.Timestamp(times[int(absolute_t.min())]).tz_localize("UTC")
-        end_time = pd.Timestamp(times[int(absolute_t.max())]).tz_localize("UTC") + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
+        end_time = (
+            pd.Timestamp(times[int(absolute_t.max())]).tz_localize("UTC")
+            + pd.Timedelta(days=1)
+            - pd.Timedelta(seconds=1)
+        )
         window_end = end_time + post_window
         (
             n_lightning,
@@ -251,8 +255,14 @@ def write_method_outputs(
     end_year: int,
     output_prefix: str,
 ) -> tuple[int, int]:
-    event_path = output_dir / f"regional_{output_prefix}_heatwave_lightning_events_{method}_{start_year}_{end_year}.csv"
-    compound_path = output_dir / f"compound_regional_{output_prefix}_heatwave_lightning_events_{method}_{start_year}_{end_year}.csv"
+    event_path = (
+        output_dir
+        / f"regional_{output_prefix}_heatwave_lightning_events_{method}_{start_year}_{end_year}.csv"
+    )
+    compound_path = (
+        output_dir
+        / f"compound_regional_{output_prefix}_heatwave_lightning_events_{method}_{start_year}_{end_year}.csv"
+    )
     compound = events[events["has_any_convection"]].copy()
     events.to_csv(event_path, index=False, encoding="utf-8", na_rep="", lineterminator="\n")
     compound.to_csv(compound_path, index=False, encoding="utf-8", na_rep="", lineterminator="\n")
@@ -281,7 +291,10 @@ def main() -> None:
         args.euclid_pattern,
     )
     lightning_by_cell = lightning_groups(lightning)
-    print(f"Loaded EUCLID hourly lightning records mapped to heatwave grid: {len(lightning)}", flush=True)
+    print(
+        f"Loaded EUCLID hourly lightning records mapped to heatwave grid: {len(lightning)}",
+        flush=True,
+    )
     print(f"EUCLID heatwave-grid cells with lightning: {len(lightning_by_cell)}", flush=True)
 
     summary_rows = []
@@ -311,13 +324,20 @@ def main() -> None:
                 "method": method,
                 "all_regional_heatwave_events": n_events,
                 "compound_regional_heatwave_events": n_compound,
-                "compound_regional_heatwave_event_fraction": n_compound / n_events if n_events else np.nan,
-                "compound_regional_heatwave_event_percent": n_compound / n_events * 100.0 if n_events else np.nan,
+                "compound_regional_heatwave_event_fraction": n_compound / n_events
+                if n_events
+                else np.nan,
+                "compound_regional_heatwave_event_percent": n_compound / n_events * 100.0
+                if n_events
+                else np.nan,
             }
         )
 
     summary = pd.DataFrame(summary_rows)
-    summary_path = tables_dir / f"regional_{args.output_prefix}_heatwave_lightning_summary_{args.start_year}_{args.end_year}.csv"
+    summary_path = (
+        tables_dir
+        / f"regional_{args.output_prefix}_heatwave_lightning_summary_{args.start_year}_{args.end_year}.csv"
+    )
     summary.to_csv(summary_path, index=False, encoding="utf-8", lineterminator="\n")
     print(summary.to_string(index=False), flush=True)
     print(f"Wrote {summary_path}", flush=True)

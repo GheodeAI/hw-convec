@@ -1,10 +1,11 @@
 """Calendar-day 90th-percentile threshold of daily maximum wet-bulb temperature (1991-2020, 31-day window)."""
+
 import argparse
 import logging
 import os
+import sys
 import warnings
 from pathlib import Path
-import sys
 
 import dask
 import numpy as np
@@ -38,7 +39,9 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description="Calculate 1991-2020 wet-bulb 90th percentile thresholds from ERA5 files."
     )
-    parser.add_argument("--input-dir", default=DEFAULT_INPUT_DIR, help="Directory containing <year>/instant/*.nc")
+    parser.add_argument(
+        "--input-dir", default=DEFAULT_INPUT_DIR, help="Directory containing <year>/instant/*.nc"
+    )
     parser.add_argument("--output-dir", default=DEFAULT_PROCESSED_DIR)
     parser.add_argument("--baseline-start-year", type=int, default=DEFAULT_THRESHOLD_START_YEAR)
     parser.add_argument("--baseline-end-year", type=int, default=DEFAULT_THRESHOLD_END_YEAR)
@@ -64,14 +67,14 @@ def parse_args():
         "--threshold-output",
         default=None,
         help="Threshold NetCDF path. Default: <processed-dir>/wetbulb_threshold_90p_<baseline-start>_<baseline-end>.nc"
-             " (or _romps suffixed, see --wetbulb-method).",
+        " (or _romps suffixed, see --wetbulb-method).",
     )
     parser.add_argument(
         "--wetbulb-method",
         choices=("stull", "romps"),
         default="stull",
         help="'stull' (default, unchanged) or 'romps' (Romps 2026 pressure-dependent thermodynamic wet-bulb,"
-             " via the heatindex package; requires ERA5 surface_pressure).",
+        " via the heatindex package; requires ERA5 surface_pressure).",
     )
     return parser.parse_args()
 
@@ -80,8 +83,8 @@ def build_threshold_dataset(threshold_by_day, args):
     ds = xr.Dataset({"threshold_90p": threshold_by_day.astype("float32")})
     formula = (
         "Stull 2011 approximation using 2m temperature and 2m dewpoint-derived relative humidity"
-        if args.wetbulb_method == "stull" else
-        "Romps 2026 thermodynamic wet-bulb (Rankine-Kirchhoff via heatindex) using ERA5 t2m, d2m, sp"
+        if args.wetbulb_method == "stull"
+        else "Romps 2026 thermodynamic wet-bulb (Rankine-Kirchhoff via heatindex) using ERA5 t2m, d2m, sp"
     )
     ds.attrs.update(
         source="ERA5 single levels",
@@ -100,7 +103,9 @@ def main():
     args = parse_args()
 
     if args.baseline_end_year < args.baseline_start_year:
-        raise ValueError("--baseline-end-year must be greater than or equal to --baseline-start-year")
+        raise ValueError(
+            "--baseline-end-year must be greater than or equal to --baseline-start-year"
+        )
     if args.window_days % 2 != 1:
         raise ValueError("--window-days must be an odd number, for example 31.")
 
@@ -127,13 +132,20 @@ def main():
         return
 
     chunks = parse_chunks(args.chunks)
-    ds = open_instant_dataset(args.input_dir, args.baseline_start_year, args.baseline_end_year, chunks=chunks)
+    ds = open_instant_dataset(
+        args.input_dir, args.baseline_start_year, args.baseline_end_year, chunks=chunks
+    )
 
     with dask.config.set(scheduler=args.dask_scheduler):
-        logging.info("Calculating daily maximum wet-bulb temperature for threshold baseline (%s)", args.wetbulb_method)
+        logging.info(
+            "Calculating daily maximum wet-bulb temperature for threshold baseline (%s)",
+            args.wetbulb_method,
+        )
         daily_tw = compute_daily_max_wetbulb(ds, method=args.wetbulb_method)
 
-        logging.info("Calculating 90th percentile thresholds with %s-day calendar window", args.window_days)
+        logging.info(
+            "Calculating 90th percentile thresholds with %s-day calendar window", args.window_days
+        )
         threshold_by_day = build_threshold_90p(
             daily_tw,
             args.baseline_start_year,

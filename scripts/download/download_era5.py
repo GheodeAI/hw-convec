@@ -1,12 +1,13 @@
 """Download the ERA5 single-level and pressure-level fields from the Copernicus Climate Data Store."""
-import os
-import time
-import calendar
+
 import argparse
+import calendar
 import logging
+import os
+import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-import sys
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 if str(PROJECT_DIR) not in sys.path:
@@ -22,10 +23,7 @@ DEFAULT_END_YEAR = 2025
 DEFAULT_MAX_WORKERS = 2
 DEFAULT_MAX_RETRIES = 4
 
-TIMES = [
-    "00:00", "03:00", "06:00", "09:00",
-    "12:00", "15:00", "18:00", "21:00"
-]
+TIMES = ["00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00"]
 
 DATASETS = {
     "instant": {

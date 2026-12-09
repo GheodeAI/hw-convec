@@ -1,4 +1,5 @@
 """Shared helpers for wet-bulb temperature, thresholds and heatwave detection."""
+
 import logging
 import os
 
@@ -24,11 +25,15 @@ DEFAULT_CHUNKS = "time=248,latitude=100,longitude=100"
 
 
 def default_threshold_output(output_dir, baseline_start_year, baseline_end_year):
-    return os.path.join(output_dir, f"wetbulb_threshold_90p_{baseline_start_year}_{baseline_end_year}.nc")
+    return os.path.join(
+        output_dir, f"wetbulb_threshold_90p_{baseline_start_year}_{baseline_end_year}.nc"
+    )
 
 
 def default_threshold_input(processed_dir, baseline_start_year, baseline_end_year):
-    return os.path.join(processed_dir, f"wetbulb_threshold_90p_{baseline_start_year}_{baseline_end_year}.nc")
+    return os.path.join(
+        processed_dir, f"wetbulb_threshold_90p_{baseline_start_year}_{baseline_end_year}.nc"
+    )
 
 
 def instant_files(input_dir, start_year, end_year):
@@ -50,7 +55,11 @@ def saturation_vapor_pressure_hpa(temperature_c):
 def relative_humidity_from_dewpoint(temperature_k, dewpoint_k):
     temperature_c = temperature_k - 273.15
     dewpoint_c = dewpoint_k - 273.15
-    rh = 100.0 * saturation_vapor_pressure_hpa(dewpoint_c) / saturation_vapor_pressure_hpa(temperature_c)
+    rh = (
+        100.0
+        * saturation_vapor_pressure_hpa(dewpoint_c)
+        / saturation_vapor_pressure_hpa(temperature_c)
+    )
     return rh.clip(0.0, 100.0)
 
 
@@ -93,15 +102,23 @@ def wet_bulb_romps_c(temperature_k, dewpoint_k, surface_pressure_pa):
 
     def _wetbulb(pressure, temperature, rh):
         import heatindex as hi
-        return hi.wetbulb(
-            np.asarray(pressure, dtype=np.float64),
-            np.asarray(temperature, dtype=np.float64),
-            np.asarray(rh, dtype=np.float64),
-        ) - 273.15
+
+        return (
+            hi.wetbulb(
+                np.asarray(pressure, dtype=np.float64),
+                np.asarray(temperature, dtype=np.float64),
+                np.asarray(rh, dtype=np.float64),
+            )
+            - 273.15
+        )
 
     return xr.apply_ufunc(
-        _wetbulb, surface_pressure_pa, temperature_k, rh_fraction,
-        dask="parallelized", output_dtypes=[np.float64],
+        _wetbulb,
+        surface_pressure_pa,
+        temperature_k,
+        rh_fraction,
+        dask="parallelized",
+        output_dtypes=[np.float64],
     )
 
 
@@ -129,7 +146,9 @@ def compute_daily_max_wetbulb(ds, method="stull"):
         method_note = "Stull 2011 approximation from ERA5 t2m and d2m"
     elif method == "romps":
         if "sp" not in ds:
-            raise KeyError("Romps wet-bulb requires ERA5 surface_pressure ('sp') in the instant dataset.")
+            raise KeyError(
+                "Romps wet-bulb requires ERA5 surface_pressure ('sp') in the instant dataset."
+            )
         tw = wet_bulb_romps_c(ds["t2m"], ds["d2m"], ds["sp"]).rename("tw")
         method_note = "Romps 2026 thermodynamic wet-bulb (Rankine-Kirchhoff via heatindex) from ERA5 t2m, d2m, sp"
     else:
@@ -163,7 +182,9 @@ def noleap_month_day_index(times):
 
 
 def build_threshold_90p(daily_tw, baseline_start_year, baseline_end_year, window_days=31):
-    baseline = daily_tw.sel(time=slice(f"{baseline_start_year}-01-01", f"{baseline_end_year}-12-31"))
+    baseline = daily_tw.sel(
+        time=slice(f"{baseline_start_year}-01-01", f"{baseline_end_year}-12-31")
+    )
     baseline = baseline.sel(time=~((baseline.time.dt.month == 2) & (baseline.time.dt.day == 29)))
     if hasattr(baseline.data, "chunks"):
         baseline = baseline.chunk({"time": -1})
@@ -206,7 +227,9 @@ def build_threshold_90p(daily_tw, baseline_start_year, baseline_end_year, window
 
 def threshold_for_each_time(daily_tw, threshold_by_day):
     md = noleap_month_day_index(daily_tw.time.values)
-    threshold = threshold_by_day.sel(dayofyear=xr.DataArray(md, dims="time", coords={"time": daily_tw.time}))
+    threshold = threshold_by_day.sel(
+        dayofyear=xr.DataArray(md, dims="time", coords={"time": daily_tw.time})
+    )
 
     leap_day = (daily_tw.time.dt.month == 2) & (daily_tw.time.dt.day == 29)
     if bool(leap_day.any()):

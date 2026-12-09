@@ -3,27 +3,37 @@
 
 Writes the unmatched table used in Fig S18 and two unnumbered diagnostic figures.
 """
+
 from __future__ import annotations
+
 import argparse
 from pathlib import Path
+
+import matplotlib
 import numpy as np
 import pandas as pd
 from scipy import stats
-import matplotlib
+
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import sys
 
+import matplotlib.pyplot as plt
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from common.first_cg import read_first_cg_values
 from common.figures import save_figure
+from common.first_cg import read_first_cg_values
 from common.stats import bh
-from common.style import BLUE, ORANGE, FULL_WIDTH, apply_style, label_panels
+from common.style import BLUE, FULL_WIDTH, ORANGE, apply_style, label_panels
 
 apply_style()
 
 VARIABLES = ["tcwv", "cape", "cin", "omega700"]
-UNITS = {"tcwv": r"kg m$^{-2}$", "cape": r"J kg$^{-1}$", "cin": r"J kg$^{-1}$", "omega700": r"Pa s$^{-1}$"}
+UNITS = {
+    "tcwv": r"kg m$^{-2}$",
+    "cape": r"J kg$^{-1}$",
+    "cin": r"J kg$^{-1}$",
+    "omega700": r"Pa s$^{-1}$",
+}
 N_BOOT = 1000
 SEED = 20260916
 
@@ -39,7 +49,9 @@ def cluster_totals(values: np.ndarray, clusters: np.ndarray) -> tuple[np.ndarray
     return sums, counts
 
 
-def bootstrap_pooled_means(sums: np.ndarray, counts: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+def bootstrap_pooled_means(
+    sums: np.ndarray, counts: np.ndarray, rng: np.random.Generator
+) -> np.ndarray:
     n = len(sums)
     boot = np.empty(N_BOOT)
     for k in range(N_BOOT):
@@ -48,16 +60,20 @@ def bootstrap_pooled_means(sums: np.ndarray, counts: np.ndarray, rng: np.random.
     return boot
 
 
-def cluster_bootstrap_mean_ci(values: np.ndarray, clusters: np.ndarray, rng: np.random.Generator) -> tuple[float, float, float]:
+def cluster_bootstrap_mean_ci(
+    values: np.ndarray, clusters: np.ndarray, rng: np.random.Generator
+) -> tuple[float, float, float]:
     """Point estimate is the plain sample mean; CI comes from resampling
     unique clusters with replacement and pooling their rows each time."""
     if len(np.unique(clusters)) < 2:
         return float(np.mean(values)), np.nan, np.nan
     boot = bootstrap_pooled_means(*cluster_totals(values, clusters), rng)
-    return float(np.mean(values)), float(np.quantile(boot, .025)), float(np.quantile(boot, .975))
+    return float(np.mean(values)), float(np.quantile(boot, 0.025)), float(np.quantile(boot, 0.975))
 
 
-def cluster_bootstrap_diff_p(delta: np.ndarray, clusters: np.ndarray, rng: np.random.Generator) -> tuple[float, float, float, float]:
+def cluster_bootstrap_diff_p(
+    delta: np.ndarray, clusters: np.ndarray, rng: np.random.Generator
+) -> tuple[float, float, float, float]:
     """Same idea for a paired adjacent-hour difference; p-value from a normal
     approximation using the bootstrap standard error (matches the two-sided
     Wald-CI convention used elsewhere in this codebase, e.g. fit_land_intensity.py)."""
@@ -67,7 +83,7 @@ def cluster_bootstrap_diff_p(delta: np.ndarray, clusters: np.ndarray, rng: np.ra
     mean = float(np.mean(delta))
     se = float(np.std(boot, ddof=1))
     p = float(2 * stats.norm.sf(abs(mean / se))) if se > 0 else np.nan
-    return mean, np.quantile(boot, .025), np.quantile(boot, .975), p
+    return mean, np.quantile(boot, 0.025), np.quantile(boot, 0.975), p
 
 
 def cluster_bootstrap_two_sample_diff(
@@ -79,12 +95,13 @@ def cluster_bootstrap_two_sample_diff(
     cell, each independently of the other."""
     if len(np.unique(c1)) < 2 or len(np.unique(c2)) < 2:
         return float(x1.mean() - x2.mean()), np.nan, np.nan, np.nan
-    boot = (bootstrap_pooled_means(*cluster_totals(x1, c1), rng)
-            - bootstrap_pooled_means(*cluster_totals(x2, c2), rng))
+    boot = bootstrap_pooled_means(*cluster_totals(x1, c1), rng) - bootstrap_pooled_means(
+        *cluster_totals(x2, c2), rng
+    )
     mean_diff = float(x1.mean() - x2.mean())
     se = float(np.std(boot, ddof=1))
     p = float(2 * stats.norm.sf(abs(mean_diff / se))) if se > 0 else np.nan
-    return mean_diff, float(np.quantile(boot, .025)), float(np.quantile(boot, .975)), p
+    return mean_diff, float(np.quantile(boot, 0.025)), float(np.quantile(boot, 0.975)), p
 
 
 def cluster_column(kind: str) -> str:
@@ -92,7 +109,11 @@ def cluster_column(kind: str) -> str:
 
 
 def compute_between_group(out: Path, rng: np.random.Generator) -> pd.DataFrame:
-    d = read_first_cg_values(out, columns=["kind", "id", "cell", "event_id", "relative_hour"] + [f"{v}_climatological_anomaly" for v in VARIABLES])
+    d = read_first_cg_values(
+        out,
+        columns=["kind", "id", "cell", "event_id", "relative_hour"]
+        + [f"{v}_climatological_anomaly" for v in VARIABLES],
+    )
     rows = []
     for v in VARIABLES:
         col = f"{v}_climatological_anomaly"
@@ -102,19 +123,37 @@ def compute_between_group(out: Path, rng: np.random.Generator) -> pd.DataFrame:
             g1 = compound[compound.relative_hour == h].dropna(subset=[col])
             g2 = control[control.relative_hour == h].dropna(subset=[col])
             diff, lo, hi, p = cluster_bootstrap_two_sample_diff(
-                g1[col].to_numpy(), g1["event_id"].to_numpy(),
-                g2[col].to_numpy(), g2["cell"].to_numpy(), rng,
+                g1[col].to_numpy(),
+                g1["event_id"].to_numpy(),
+                g2[col].to_numpy(),
+                g2["cell"].to_numpy(),
+                rng,
             )
-            rows.append(dict(variable=v, hour=h, n_compound=len(g1), n_compound_events=g1.event_id.nunique(),
-                              n_control=len(g2), n_control_cells=g2.cell.nunique(),
-                              difference=diff, ci95_lower=lo, ci95_upper=hi, p=p))
+            rows.append(
+                dict(
+                    variable=v,
+                    hour=h,
+                    n_compound=len(g1),
+                    n_compound_events=g1.event_id.nunique(),
+                    n_control=len(g2),
+                    n_control_cells=g2.cell.nunique(),
+                    difference=diff,
+                    ci95_lower=lo,
+                    ci95_upper=hi,
+                    p=p,
+                )
+            )
     tab = pd.DataFrame(rows)
     tab["p_bh"] = tab.groupby("variable").p.transform(lambda x: bh(x.to_numpy()))
     return tab
 
 
 def compute(out: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
-    d = read_first_cg_values(out, columns=["kind", "id", "cell", "event_id", "relative_hour"] + [f"{v}_climatological_anomaly" for v in VARIABLES])
+    d = read_first_cg_values(
+        out,
+        columns=["kind", "id", "cell", "event_id", "relative_hour"]
+        + [f"{v}_climatological_anomaly" for v in VARIABLES],
+    )
     rng = np.random.default_rng(SEED)
     summary_rows, change_rows = [], []
     for kind in ["compound", "nonhw_onset"]:
@@ -128,19 +167,40 @@ def compute(out: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                 clusters = g[cluster_col].to_numpy()
                 n_clusters = len(np.unique(clusters))
                 mean, lo, hi = cluster_bootstrap_mean_ci(x, clusters, rng)
-                summary_rows.append(dict(kind=kind, variable=v, hour=h, n=len(x), n_clusters=n_clusters,
-                                          mean=mean, median=np.median(x),
-                                          q25=np.quantile(x, .25), q75=np.quantile(x, .75),
-                                          ci95_lower=lo, ci95_upper=hi))
+                summary_rows.append(
+                    dict(
+                        kind=kind,
+                        variable=v,
+                        hour=h,
+                        n=len(x),
+                        n_clusters=n_clusters,
+                        mean=mean,
+                        median=np.median(x),
+                        q25=np.quantile(x, 0.25),
+                        q75=np.quantile(x, 0.75),
+                        ci95_lower=lo,
+                        ci95_upper=hi,
+                    )
+                )
             wide_value = a.pivot(index="id", columns="relative_hour", values=col)
             wide_cluster = a.drop_duplicates("id").set_index("id")[cluster_col]
             for prev, h in zip(range(-12, 12, 3), range(-9, 13, 3)):
                 delta_series = (wide_value[h] - wide_value[prev]).dropna()
                 clusters = wide_cluster.loc[delta_series.index].to_numpy()
                 mean, lo, hi, p = cluster_bootstrap_diff_p(delta_series.to_numpy(), clusters, rng)
-                change_rows.append(dict(kind=kind, variable=v, hour=h, n=len(delta_series),
-                                         n_clusters=len(np.unique(clusters)),
-                                         difference=mean, ci95_lower=lo, ci95_upper=hi, p=p))
+                change_rows.append(
+                    dict(
+                        kind=kind,
+                        variable=v,
+                        hour=h,
+                        n=len(delta_series),
+                        n_clusters=len(np.unique(clusters)),
+                        difference=mean,
+                        ci95_lower=lo,
+                        ci95_upper=hi,
+                        p=p,
+                    )
+                )
     summary = pd.DataFrame(summary_rows)
     changes = pd.DataFrame(change_rows)
     changes["p_bh"] = changes.groupby(["kind", "variable"]).p.transform(lambda x: bh(x.to_numpy()))
@@ -153,19 +213,27 @@ def plot_merged(out: Path, summary: pd.DataFrame, changes: pd.DataFrame) -> None
     fig, axs = plt.subplots(2, 2, figsize=(FULL_WIDTH, 4.8))
     for ax, v in zip(axs.flat, VARIABLES):
         a = summary[(summary.kind == "compound") & (summary.variable == v)].sort_values("hour")
-        ax.fill_between(a.hour, a.q25, a.q75, color="#a5d0e5", alpha=.5, linewidth=0)
-        ax.fill_between(a.hour, a.ci95_lower, a.ci95_upper, color=BLUE, alpha=.3, linewidth=0)
+        ax.fill_between(a.hour, a.q25, a.q75, color="#a5d0e5", alpha=0.5, linewidth=0)
+        ax.fill_between(a.hour, a.ci95_lower, a.ci95_upper, color=BLUE, alpha=0.3, linewidth=0)
         ax.plot(a.hour, a["mean"], "o-", c=BLUE, lw=1.3, ms=3.5)
-        sig = changes[(changes.kind == "compound") & (changes.variable == v) & (changes.p_bh < .05)].hour
+        sig = changes[
+            (changes.kind == "compound") & (changes.variable == v) & (changes.p_bh < 0.05)
+        ].hour
         ss = a.set_index("hour").loc[sig]
         ax.scatter(ss.index, ss["mean"], marker="*", s=36, c="#a62a55", zorder=5)
         b = summary[(summary.kind == "nonhw_onset") & (summary.variable == v)].sort_values("hour")
-        ax.fill_between(b.hour, b.ci95_lower, b.ci95_upper, color=ORANGE, alpha=.25, linewidth=0)
+        ax.fill_between(b.hour, b.ci95_lower, b.ci95_upper, color=ORANGE, alpha=0.25, linewidth=0)
         ax.plot(b.hour, b["mean"], "^--", c=ORANGE, lw=1.3, ms=3.5)
-        ax.axvline(0, c="black", lw=.7); ax.axhline(0, c="grey", lw=.9, ls="--")
-        ax.set_ylabel(UNITS[v]); ax.set_xticks(range(-12, 13, 3)); ax.grid(alpha=.2)
-    fig.supxlabel("Hours from CG reference (nearest 3-hour slot)", fontsize=plt.rcParams["axes.labelsize"])
-    fig.tight_layout(h_pad=1.6); label_panels(fig, axs.flat, "abcd")
+        ax.axvline(0, c="black", lw=0.7)
+        ax.axhline(0, c="grey", lw=0.9, ls="--")
+        ax.set_ylabel(UNITS[v])
+        ax.set_xticks(range(-12, 13, 3))
+        ax.grid(alpha=0.2)
+    fig.supxlabel(
+        "Hours from CG reference (nearest 3-hour slot)", fontsize=plt.rcParams["axes.labelsize"]
+    )
+    fig.tight_layout(h_pad=1.6)
+    label_panels(fig, axs.flat, "abcd")
     save_figure(fig, "first_CG_unmatched_merged", run_dir=out, dpi=1200, bbox_inches="tight")
     plt.close(fig)
 
@@ -176,14 +244,20 @@ def plot_between_group(out: Path, between_group: pd.DataFrame) -> None:
     fig, axs = plt.subplots(2, 2, figsize=(FULL_WIDTH, 4.8))
     for ax, v in zip(axs.flat, VARIABLES):
         a = between_group[between_group.variable == v].sort_values("hour")
-        ax.fill_between(a.hour, a.ci95_lower, a.ci95_upper, color=BLUE, alpha=.2, linewidth=0)
+        ax.fill_between(a.hour, a.ci95_lower, a.ci95_upper, color=BLUE, alpha=0.2, linewidth=0)
         ax.plot(a.hour, a.difference, "o-", c=BLUE, lw=1.3, ms=3.5)
-        sig = a[a.p_bh < .05]
+        sig = a[a.p_bh < 0.05]
         ax.scatter(sig.hour, sig.difference, marker="*", s=36, c="#a62a55", zorder=5)
-        ax.axvline(0, c="black", lw=.7); ax.axhline(0, c="grey", lw=.9, ls="--")
-        ax.set_ylabel(f"Difference ({UNITS[v]})"); ax.set_xticks(range(-12, 13, 3)); ax.grid(alpha=.2)
-    fig.supxlabel("Hours from CG reference (nearest 3-hour slot)", fontsize=plt.rcParams["axes.labelsize"])
-    fig.tight_layout(h_pad=1.6); label_panels(fig, axs.flat, "abcd")
+        ax.axvline(0, c="black", lw=0.7)
+        ax.axhline(0, c="grey", lw=0.9, ls="--")
+        ax.set_ylabel(f"Difference ({UNITS[v]})")
+        ax.set_xticks(range(-12, 13, 3))
+        ax.grid(alpha=0.2)
+    fig.supxlabel(
+        "Hours from CG reference (nearest 3-hour slot)", fontsize=plt.rcParams["axes.labelsize"]
+    )
+    fig.tight_layout(h_pad=1.6)
+    label_panels(fig, axs.flat, "abcd")
     save_figure(fig, "first_CG_unmatched_difference", run_dir=out, dpi=1200, bbox_inches="tight")
     plt.close(fig)
 
@@ -196,7 +270,9 @@ def run(out: Path, force: bool = False) -> None:
     if not force and summary_path.exists() and changes_path.exists():
         # The 1000x cluster bootstrap is the expensive part; pass --force to
         # redo it (e.g. after changing N_BOOT or the clustering logic itself).
-        print(f"Reusing existing {summary_path.name}/{changes_path.name} (pass --force to recompute)")
+        print(
+            f"Reusing existing {summary_path.name}/{changes_path.name} (pass --force to recompute)"
+        )
         summary = pd.read_csv(summary_path)
         changes = pd.read_csv(changes_path)
     else:
@@ -219,6 +295,10 @@ def run(out: Path, force: bool = False) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--force", action="store_true", help="Redo the cluster bootstrap even if the CSVs already exist.")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Redo the cluster bootstrap even if the CSVs already exist.",
+    )
     args = parser.parse_args()
     run(args.out, force=args.force)
