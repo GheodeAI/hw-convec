@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from common.config import CG, WARM_SEASON_MONTHS, YEARS, heatwave_dir
+from common.fingerprint import file_fingerprint
 from common.paths import (
     ANALYSIS_INPUTS_DIR,
     COUNTRIES_10M_SHAPEFILE,
@@ -22,7 +23,7 @@ def code_version():
     digest = hashlib.sha256()
     for name in files:
         digest.update(name.encode())
-        digest.update((PROJECT_DIR / name).read_bytes())
+        digest.update(file_fingerprint(PROJECT_DIR / name))
     commit = (
         subprocess.run(
             ["git", "rev-parse", "HEAD"],
@@ -183,7 +184,7 @@ def expected_climatology_recipe():
         "years": YEARS,
         "calendar": "month/day/3-hour UTC, leap-year template, includes target year",
         "environment_reader_sha256": hashlib.sha256(
-            (PROJECT_DIR / "common/environment.py").read_bytes()
+            file_fingerprint(PROJECT_DIR / "common/environment.py")
         ).hexdigest(),
         "sources": file_inventory(sources),
     }

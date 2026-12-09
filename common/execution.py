@@ -7,6 +7,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+from common.fingerprint import file_fingerprint
 from common.paths import PROJECT_DIR
 
 
@@ -57,7 +58,7 @@ def recipe_signature(cmd):
     files = [PROJECT_DIR / "common" / name for name in scientific]
     files += [Path(arg) for arg in cmd if str(arg).endswith(".py") and Path(arg).is_file()]
     for path in files:
-        digest.update(path.read_bytes())
+        digest.update(file_fingerprint(path))
     return digest.hexdigest()
 
 
