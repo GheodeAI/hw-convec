@@ -1,3 +1,4 @@
+"""Tests for reading and validating the monthly first-CG value files."""
 import tempfile
 import unittest
 from pathlib import Path

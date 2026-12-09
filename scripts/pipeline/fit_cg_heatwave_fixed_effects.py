@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""Fit the warm-season CG-occurrence model with cell-month and year effects.
+"""Warm-season CG-occurrence logit with cell-month and year effects and cell + date clustered SEs.
 
-The daily binary observations are losslessly collapsed to
-cell-month x year x heatwave-status binomial counts for estimation.  The
-cell-month effects are absorbed algebraically rather than expanded into a
-large dummy matrix.  Cluster scores are then evaluated on the original daily
-grid-cell observations to obtain cell + date two-way clustered standard
-errors.
+Daily records are collapsed losslessly to cell-month x year x heatwave binomial counts for fitting.
 """
 
 from __future__ import annotations

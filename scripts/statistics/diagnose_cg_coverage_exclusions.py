@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Why does the complete-CG-coverage requirement exclude 46% of land regional
-heatwave events?
-
-Regional events are delineated on the full ERA5 download domain, which reaches
-66.5 E, while the EUCLID CG grid stops at 32.94 E. Any event whose footprint
-extends east of the CG grid therefore has coverage below one. This script
-separates that cause from the remaining edge effects.
-"""
+"""Split regional events excluded for incomplete CG coverage into east-of-grid (beyond 32.94 E) and edge causes."""
 from __future__ import annotations
 import argparse
 from pathlib import Path

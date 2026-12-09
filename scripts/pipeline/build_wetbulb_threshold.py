@@ -1,3 +1,4 @@
+"""Calendar-day 90th-percentile threshold of daily maximum wet-bulb temperature (1991-2020, 31-day window)."""
 import argparse
 import logging
 import os

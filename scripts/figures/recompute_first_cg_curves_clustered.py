@@ -1,23 +1,7 @@
 #!/usr/bin/env python3
-"""First-CG environmental-evolution curves with cluster-robust uncertainty:
-composites for compound-event first CGs and non-heatwave CG onsets, and their
-difference.
+"""Unmatched first-CG composites (compound vs non-heatwave onsets) with cluster-bootstrap CIs.
 
-Grid-cell first CGs belonging to the same regional heatwave are correlated, so
-uncertainty is estimated by resampling clusters rather than individual onsets.
-
-Cluster definition:
-  - kind == 'compound'    -> cluster on event_id (the parent regional event;
-                              already present in the data, no recomputation of
-                              the underlying values needed)
-  - kind == 'nonhw_onset' -> no regional event exists outside a heatwave, so
-                              cluster on grid cell instead (repeated onsets at
-                              the same cell are not independent either)
-
-Method: cluster bootstrap (resample clusters with replacement, pool all rows
-from the resampled clusters, 1000 replicates) for both the per-hour mean CI
-and the adjacent-hour change CI/p-value, then BH-correct across the 9 adjacent
-comparisons per (kind, variable).
+Writes the unmatched table used in Fig S18 and two unnumbered diagnostic figures.
 """
 from __future__ import annotations
 import argparse
@@ -39,7 +23,6 @@ from common.style import BLUE, ORANGE, FULL_WIDTH, apply_style, label_panels
 apply_style()
 
 VARIABLES = ["tcwv", "cape", "cin", "omega700"]
-LABELS = {"tcwv": "Total column water vapour", "cape": "CAPE", "cin": "CIN", "omega700": "700 hPa omega"}
 UNITS = {"tcwv": r"kg m$^{-2}$", "cape": r"J kg$^{-1}$", "cin": r"J kg$^{-1}$", "omega700": r"Pa s$^{-1}$"}
 N_BOOT = 1000
 SEED = 20260916
@@ -165,56 +148,43 @@ def compute(out: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def plot_merged(out: Path, summary: pd.DataFrame, changes: pd.DataFrame) -> None:
-    """09+10 combined: one panel per variable, compound (full detail: IQR, CI,
-    significance stars) overlaid with the non-heatwave onset comparison (CI
-    only) -- the 'compound' curve is otherwise duplicated across two figures.
-    The direct compound-vs-non-heatwave comparison itself lives in its own
-    figure (11_first_CG_compound_vs_nonHW_difference.png), not marked here."""
+    """Unmatched diagnostic (previous Fig 6): all compound first CGs (IQR, CI, BH stars on adjacent changes)
+    overlaid with all non-heatwave onsets (CI only), unmatched."""
     fig, axs = plt.subplots(2, 2, figsize=(FULL_WIDTH, 4.8))
-    for i, (ax, v, c) in enumerate(zip(axs.flat, VARIABLES, "abcd")):
+    for ax, v in zip(axs.flat, VARIABLES):
         a = summary[(summary.kind == "compound") & (summary.variable == v)].sort_values("hour")
-        ax.fill_between(a.hour, a.q25, a.q75, color="#a5d0e5", alpha=.5, linewidth=0, label="Compound IQR")
-        ax.fill_between(a.hour, a.ci95_lower, a.ci95_upper, color=BLUE, alpha=.3, linewidth=0,
-                         label="95% event/cell-cluster bootstrap CI")
-        ax.plot(a.hour, a["mean"], "o-", c=BLUE, lw=1.3, ms=3.5, label="Compound-event first CG")
+        ax.fill_between(a.hour, a.q25, a.q75, color="#a5d0e5", alpha=.5, linewidth=0)
+        ax.fill_between(a.hour, a.ci95_lower, a.ci95_upper, color=BLUE, alpha=.3, linewidth=0)
+        ax.plot(a.hour, a["mean"], "o-", c=BLUE, lw=1.3, ms=3.5)
         sig = changes[(changes.kind == "compound") & (changes.variable == v) & (changes.p_bh < .05)].hour
         ss = a.set_index("hour").loc[sig]
-        ax.scatter(ss.index, ss["mean"], marker="*", s=36, c="#a62a55", zorder=5,
-                   label="Adjacent change: BH q < 0.05")
-
+        ax.scatter(ss.index, ss["mean"], marker="*", s=36, c="#a62a55", zorder=5)
         b = summary[(summary.kind == "nonhw_onset") & (summary.variable == v)].sort_values("hour")
         ax.fill_between(b.hour, b.ci95_lower, b.ci95_upper, color=ORANGE, alpha=.25, linewidth=0)
-        ax.plot(b.hour, b["mean"], "^--", c=ORANGE, lw=1.3, ms=3.5, label="Non-heatwave CG onset")
-
+        ax.plot(b.hour, b["mean"], "^--", c=ORANGE, lw=1.3, ms=3.5)
         ax.axvline(0, c="black", lw=.7); ax.axhline(0, c="grey", lw=.9, ls="--")
-        ax.set_ylabel(UNITS[v])
-        ax.set_xticks(range(-12, 13, 3)); ax.grid(alpha=.2)
+        ax.set_ylabel(UNITS[v]); ax.set_xticks(range(-12, 13, 3)); ax.grid(alpha=.2)
     fig.supxlabel("Hours from CG reference (nearest 3-hour slot)", fontsize=plt.rcParams["axes.labelsize"])
-    fig.tight_layout(h_pad=1.6)
-    label_panels(fig, axs.flat, "abcd")
-    save_figure(fig, 'first_CG_merged_event_cluster', run_dir=out, dpi=1200, bbox_inches="tight")
+    fig.tight_layout(h_pad=1.6); label_panels(fig, axs.flat, "abcd")
+    save_figure(fig, "first_CG_unmatched_merged", run_dir=out, dpi=1200, bbox_inches="tight")
     plt.close(fig)
 
 
 def plot_between_group(out: Path, between_group: pd.DataFrame) -> None:
-    """Standalone figure for the direct event-level compound-vs-non-heatwave
-    comparison: the difference curve itself, with its own cluster-bootstrap CI
-    and BH-significance stars, rather than reading it off two overlaid curves."""
+    """Unmatched diagnostic (previous Fig 7): compound minus non-heatwave onset difference with its
+    two-sample cluster-bootstrap CI and BH stars."""
     fig, axs = plt.subplots(2, 2, figsize=(FULL_WIDTH, 4.8))
-    for i, (ax, v, c) in enumerate(zip(axs.flat, VARIABLES, "abcd")):
+    for ax, v in zip(axs.flat, VARIABLES):
         a = between_group[between_group.variable == v].sort_values("hour")
-        ax.fill_between(a.hour, a.ci95_lower, a.ci95_upper, color=BLUE, alpha=.2, linewidth=0,
-                         label="95% two-sample cluster bootstrap CI")
-        ax.plot(a.hour, a.difference, "o-", c=BLUE, lw=1.3, ms=3.5, label="Compound - non-heatwave onset")
+        ax.fill_between(a.hour, a.ci95_lower, a.ci95_upper, color=BLUE, alpha=.2, linewidth=0)
+        ax.plot(a.hour, a.difference, "o-", c=BLUE, lw=1.3, ms=3.5)
         sig = a[a.p_bh < .05]
-        ax.scatter(sig.hour, sig.difference, marker="*", s=36, c="#a62a55", zorder=5, label="BH q < 0.05")
+        ax.scatter(sig.hour, sig.difference, marker="*", s=36, c="#a62a55", zorder=5)
         ax.axvline(0, c="black", lw=.7); ax.axhline(0, c="grey", lw=.9, ls="--")
-        ax.set_ylabel(f"Difference ({UNITS[v]})")
-        ax.set_xticks(range(-12, 13, 3)); ax.grid(alpha=.2)
+        ax.set_ylabel(f"Difference ({UNITS[v]})"); ax.set_xticks(range(-12, 13, 3)); ax.grid(alpha=.2)
     fig.supxlabel("Hours from CG reference (nearest 3-hour slot)", fontsize=plt.rcParams["axes.labelsize"])
-    fig.tight_layout(h_pad=1.6)
-    label_panels(fig, axs.flat, "abcd")
-    save_figure(fig, 'first_CG_compound_vs_nonHW_difference_event_cluster', run_dir=out, dpi=1200, bbox_inches="tight")
+    fig.tight_layout(h_pad=1.6); label_panels(fig, axs.flat, "abcd")
+    save_figure(fig, "first_CG_unmatched_difference", run_dir=out, dpi=1200, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -224,9 +194,8 @@ def run(out: Path, force: bool = False) -> None:
     between_path = out / "first_cg/tables/first_cg_compound_vs_nonHW_difference.csv"
     rng = np.random.default_rng(SEED)
     if not force and summary_path.exists() and changes_path.exists():
-        # The 1000x cluster bootstrap is the expensive part; replotting alone
-        # (e.g. to move a legend) should not redo it. Pass --force to redo it
-        # (e.g. after changing N_BOOT or the clustering logic itself).
+        # The 1000x cluster bootstrap is the expensive part; pass --force to
+        # redo it (e.g. after changing N_BOOT or the clustering logic itself).
         print(f"Reusing existing {summary_path.name}/{changes_path.name} (pass --force to recompute)")
         summary = pd.read_csv(summary_path)
         changes = pd.read_csv(changes_path)

@@ -1,3 +1,4 @@
+"""Tests for analysis-input cache metadata and validation."""
 import tempfile
 import unittest
 from pathlib import Path

@@ -29,29 +29,86 @@ def save(fig,out,name,dpi=1200):
         save_figure(fig, name, run_dir=out, dpi=dpi, bbox_inches='tight')
     plt.close(fig)
 
+# Fig 1 significance: whole years are resampled, so heatwave spells stay intact
+# and P(CG | climatology) is re-estimated from the same years as P(CG | heatwave).
+FIG1_BOOT=1000
+FIG1_BOOT_CHUNK=100
+FIG1_SEED=20261204
+FIG1_ALPHA_FDR=.10        # Wilks (2016): alpha_FDR = 2 x alpha_global under strong spatial correlation
+FIG1_MIN_HW_DAYS=5
+FIG1_MIN_HW_YEARS=5       # fewer heatwave years leave too few independent blocks
+
+def year_block_bootstrap(hn_y,hs_y,cg_y,total_y,rng):
+    """Two-sided bootstrap p-values for P(CG|HW) - P(CG|clim) in every column.
+
+    Each replicate draws len(YEARS) years with replacement, the same years for
+    all cells. Replicates without heatwave days in a cell are undefined there
+    and are dropped for that cell. p = min(1, 2*(min(#{d*<=0}, #{d*>=0}) + 1)/(valid + 1))."""
+    ny,n=hn_y.shape
+    HN,HS,CG=(a.astype(float) for a in (hn_y,hs_y,cg_y));T=total_y.astype(float)
+    le=np.zeros(n,np.int64);ge=le.copy();valid=le.copy();done=0
+    while done<FIG1_BOOT:
+        b=min(FIG1_BOOT_CHUNK,FIG1_BOOT-done)
+        W=np.stack([np.bincount(rng.integers(ny,size=ny),minlength=ny) for _ in range(b)]).astype(float)
+        hn_b=W@HN
+        with np.errstate(invalid='ignore',divide='ignore'):
+            d_b=np.where(hn_b>0,(W@HS)/hn_b,np.nan)-(W@CG)/(W@T)[:,None]
+        ok=np.isfinite(d_b)
+        valid+=ok.sum(axis=0);le+=(ok&(d_b<=0)).sum(axis=0);ge+=(ok&(d_b>=0)).sum(axis=0);done+=b
+    p=np.minimum(1.,2*(np.minimum(le,ge)+1)/(valid+1))
+    return p,valid
+
 def maps(out):
     (out/'occurrence/data').mkdir(parents=True, exist_ok=True)
+    (out/'occurrence/tables').mkdir(parents=True, exist_ok=True)
     grid=np.load(input_path(out, 'grids.npz')); mask=grid['cg_land']; ids=grid['cg_ids']; lat=grid['cg_latitude'];lon=grid['cg_longitude']
-    n=len(ids); hn=np.zeros(n,np.int64); hs=hn.copy();total=hn.copy();cg=hn.copy()
-    for year in YEARS:
+    n=len(ids); ny=len(YEARS)
+    # Per-year totals are the blocks of the bootstrap below.
+    hn_y=np.zeros((ny,n),np.int64);hs_y=hn_y.copy();cg_y=hn_y.copy();total_y=np.zeros(ny,np.int64)
+    for i,year in enumerate(YEARS):
         with np.load(input_path(out, f'daily_{year}.npz')) as d:
             month=pd.DatetimeIndex(d['dates']).month; use=(month>=4)&(month<=9)
             h=d['hw'][use].astype(bool);y=d['cg'][use].astype(bool)
-            hn+=h.sum(axis=0);hs+=(h&y).sum(axis=0);cg+=y.sum(axis=0);total+=len(h)
-    pa=cg/total;ph=np.divide(hs,hn,out=np.full(n,np.nan),where=hn>=5)
+            hn_y[i]=h.sum(axis=0);hs_y[i]=(h&y).sum(axis=0);cg_y[i]=y.sum(axis=0);total_y[i]=len(h)
+    hn=hn_y.sum(axis=0);hs=hs_y.sum(axis=0);cg=cg_y.sum(axis=0);total=np.full(n,total_y.sum())
+    pa=cg/total;ph=np.divide(hs,hn,out=np.full(n,np.nan),where=hn>=FIG1_MIN_HW_DAYS)
     ratio=np.divide(ph,pa,out=np.full(n,np.nan),where=pa>0);diff=(ph-pa)*100
-    z=np.divide(ph-pa,np.sqrt(pa*(1-pa)/np.maximum(hn,1)),out=np.full(n,np.nan),where=(pa>0)&(pa<1))
-    # 71% of cells are significant, so stippling those would cover the map and
-    # hide the field itself; mark the minority that are NOT significant instead.
-    # NaN z (pa outside (0,1)) fails both comparisons and stays unmarked.
-    not_significant=2*stats.norm.sf(abs(z))>=.05
+    hw_years=(hn_y>0).sum(axis=0)
+    tested=np.isfinite(ph)&(hw_years>=FIG1_MIN_HW_YEARS)&(pa>0)&(pa<1)
+    cols=np.flatnonzero(tested)
+    p_value=np.full(n,np.nan);n_valid=np.zeros(n,np.int64);q_value=np.full(n,np.nan)
+    p_value[cols],n_valid[cols]=year_block_bootstrap(hn_y[:,cols],hs_y[:,cols],cg_y[:,cols],total_y,np.random.default_rng(FIG1_SEED))
+    # BH-adjusted q <= alpha_FDR is the same rejection set as Wilks' rule
+    # p_(i) <= (i/N) alpha_FDR over the N tested cells.
+    q_value[cols]=bh(p_value[cols])
+    significant=np.zeros(n,bool);significant[cols]=q_value[cols]<=FIG1_ALPHA_FDR
+    # Stipple tested cells that are NOT significant after FDR control; cells
+    # with too few heatwave years are not tested and stay unmarked.
+    not_significant=tested&~significant
+    summary=dict(land_cells=n,cells_with_min_heatwave_days=int(np.isfinite(ph).sum()),
+                 cells_no_cg_recorded=int((np.isfinite(ph)&(pa==0)).sum()),
+                 cells_not_tested_few_heatwave_years=int((np.isfinite(ph)&(pa>0)&(hw_years<FIG1_MIN_HW_YEARS)).sum()),
+                 cells_tested=int(tested.sum()),cells_significant=int(significant.sum()),
+                 fraction_tested_significant=float(significant.sum()/max(tested.sum(),1)),
+                 significant_positive=int((significant&(diff>0)).sum()),significant_negative=int((significant&(diff<0)).sum()),
+                 min_valid_replicates=int(n_valid[cols].min()) if len(cols) else 0,
+                 replicates=FIG1_BOOT,alpha_fdr=FIG1_ALPHA_FDR,min_heatwave_days=FIG1_MIN_HW_DAYS,
+                 min_heatwave_years=FIG1_MIN_HW_YEARS,seed=FIG1_SEED)
+    pd.DataFrame([summary]).to_csv(out/'occurrence/tables/occurrence_maps_significance.csv',index=False)
+    print('Fig 1 significance:',summary)
     def field(x):
         a=np.full(mask.size,np.nan);a[ids]=x;return a.reshape(mask.shape)
     # Grey should mean "land cell, but fewer than 5 heatwave days in the record"
     # (no meaningful heatwave sample there) -- not ocean, which is simply
     # outside `ids` and stays the plain white figure background.
     no_heatwave_land=field(np.where(np.isfinite(ph),np.nan,1.0))
-    xr.Dataset({k:(('latitude','longitude'),field(v)) for k,v in dict(hw_n=hn,hw_cg=hs,all_n=total,all_cg=cg,p_hw=ph,p_all=pa,ratio=ratio,difference_pp=diff,p_value=2*stats.norm.sf(abs(z))).items()},coords=dict(latitude=lat,longitude=lon),attrs=dict(min_heatwave_days=5,comparison='HW versus all warm-season days, land CG centres',significance='pointwise normal binomial approximation against climatology, no multiplicity adjustment; descriptive')).to_netcdf(out/'occurrence/data/occurrence_maps.nc')
+    fields=dict(hw_n=hn,hw_cg=hs,all_n=total,all_cg=cg,p_hw=ph,p_all=pa,ratio=ratio,difference_pp=diff,heatwave_years=hw_years,
+                tested=tested.astype(np.int8),valid_replicates=n_valid,p_value=p_value,q_value_bh=q_value,significant_fdr=significant.astype(np.int8))
+    xr.Dataset({k:(('latitude','longitude'),field(v)) for k,v in fields.items()},coords=dict(latitude=lat,longitude=lon),
+               attrs=dict(min_heatwave_days=FIG1_MIN_HW_DAYS,min_heatwave_years=FIG1_MIN_HW_YEARS,comparison='HW versus all warm-season days, land CG centres',
+                          significance=f'year-block bootstrap of P(CG|HW)-P(CG|climatology) (B={FIG1_BOOT}, same years for all cells, both probabilities recomputed per replicate); '
+                                       f'two-sided percentile p-value; Wilks (2016) FDR alpha_FDR={FIG1_ALPHA_FDR} over tested cells',
+                          seed=FIG1_SEED)).to_netcdf(out/'occurrence/data/occurrence_maps.nc')
     cmap=LinearSegmentedColormap.from_list('orangeblue',[(0,'#add7e5'),(.5,'#ffffff'),(.75,'#ffdfa6'),(1,'#ce793c')])
     # log2(ratio) so a halving and a doubling of CG occurrence get equal visual
     # weight either side of the neutral colour at ratio = 1 (log2 = 0); exact
@@ -65,6 +122,14 @@ def maps(out):
     # keeping white pinned at zero.
     ratio_vmax=8.0
     diff_vmin,diff_vmax=-8.0,24.0
+    # Land cells with >=5 heatwave days but heatwave days in <5 years are not
+    # tested and are hatched. Cells without any recorded CG (pa = 0; outside
+    # effective EUCLID coverage, e.g. southern Ukraine and western Turkey) stay
+    # white and unhatched, as their ratio is undefined; ocean stays NaN.
+    untested_field=field((np.isfinite(ph)&(pa>0)&~tested).astype(float))
+    # Hatch colour and width are read when the figure is drawn; restore them after saving.
+    hatch_rc={k:plt.rcParams[k] for k in ('hatch.color','hatch.linewidth')}
+    plt.rcParams.update({'hatch.color':'#333333','hatch.linewidth':.35})
     fig,axs=plt.subplots(1,2,figsize=(FULL_WIDTH,4.1)); xx,yy=np.meshgrid(lon,lat)
     with shapefile.Reader(str(ROOT/'data/shapefiles/ne_10m_admin_0_countries/ne_10m_admin_0_countries.shp')) as sf:
         shapes=sf.shapes()
@@ -78,10 +143,12 @@ def maps(out):
             for a,b in zip(parts[:-1],parts[1:]):ax.plot(pts[a:b,0],pts[a:b,1],c='#555555',lw=.35)
         ax.set(xlim=(-10,33),ylim=(36,72),xlabel='Longitude',ylabel='Latitude');ax.set_aspect('equal')
         ax.scatter(xx.ravel()[ids[not_significant]],yy.ravel()[ids[not_significant]],s=.06,c='black',alpha=.6,linewidth=0,rasterized=True)
+        ax.contourf(xx,yy,untested_field,levels=[.5,1.5],colors='none',hatches=['////'])
         cb=fig.colorbar(mesh,ax=ax,orientation='horizontal',fraction=.05,pad=.13,extend='both');cb.set_label(label)
         if title=='Occurrence ratio':
             ticks=np.array([.125,.25,.5,1,2,4,8]);cb.set_ticks(np.log2(ticks));cb.set_ticklabels([f'{t:g}' for t in ticks])
     fig.tight_layout();label_panels(fig,axs,'ab');save(fig,out,'occurrence_maps',dpi=600)
+    plt.rcParams.update(hatch_rc)
 
 def panel_intensity_enhancement(ax,raw,base):
     ratio=raw.p_cg/base; tau,p=stats.kendalltau(raw.mean_excess,ratio)
@@ -258,14 +325,19 @@ def spatial(out):
         diff[(na<10)|(nb<10)]=np.nan
         lim=np.nanquantile(abs(diff),.98);lim=max(lim,1e-12)
         mesh=ax.pcolormesh(offset,offset,diff,cmap='RdBu_r',vmin=-lim,vmax=lim,shading='auto',rasterized=True)
-        sig=(p<.05)&np.isfinite(diff);yy,xx=np.meshgrid(offset,offset,indexing='ij');ax.scatter(xx[sig],yy[sig],s=.05,c='black',alpha=.4,linewidth=0,rasterized=True)
+        # Same field-significance standard as Fig 1: BH over this variable's valid
+        # pixels, q <= alpha_FDR (Wilks 2016), instead of pointwise p < 0.05.
+        valid=np.isfinite(diff)&np.isfinite(p);q=np.full(p.shape,np.nan);q[valid]=bh(p[valid])
+        sig=valid&(q<=FIG1_ALPHA_FDR)
+        print(f'S11 {v}: {int(((p<.05)&valid).sum())} pointwise p<0.05 -> {int(sig.sum())} FDR-significant of {int(valid.sum())} pixels')
+        yy,xx=np.meshgrid(offset,offset,indexing='ij');ax.scatter(xx[sig],yy[sig],s=.05,c='black',alpha=.4,linewidth=0,rasterized=True)
         ax.axhline(0,c='grey',lw=.6);ax.axvline(0,c='grey',lw=.6);ax.set_aspect('equal')
         ax.set_xticks([-8,-4,0,4,8]);ax.set_yticks([-8,-4,0,4,8])
         if i>=3:ax.set_xlabel('Longitude offset (°)')
         if i%3==0:ax.set_ylabel('Latitude offset (°)')
         fig.colorbar(mesh,ax=ax,extend='both',shrink=.9,pad=.03).set_label(UNITS[v])
-        maps[v+'_difference']=(('lat_offset','lon_offset'),diff);maps[v+'_p_value']=(('lat_offset','lon_offset'),p);maps[v+'_n_compound']=(('lat_offset','lon_offset'),na);maps[v+'_n_noncompound']=(('lat_offset','lon_offset'),nb)
-    xr.Dataset(maps,coords=dict(lat_offset=offset,lon_offset=offset),attrs=dict(center='land-event positive-excess intensity-weighted centre',average='time mean at each relative-coordinate pixel per event, then equal-weight event means',environment='sea retained; out-of-domain pixels missing',test='pointwise Welch p<0.05; no multiplicity adjustment; at least 10 events/group',matching='before matching')).to_netcdf(out/'environment/data/event_centered_environment.nc')
+        maps[v+'_difference']=(('lat_offset','lon_offset'),diff);maps[v+'_p_value']=(('lat_offset','lon_offset'),p);maps[v+'_q_value_bh']=(('lat_offset','lon_offset'),q);maps[v+'_significant_fdr']=(('lat_offset','lon_offset'),sig.astype(np.int8));maps[v+'_n_compound']=(('lat_offset','lon_offset'),na);maps[v+'_n_noncompound']=(('lat_offset','lon_offset'),nb)
+    xr.Dataset(maps,coords=dict(lat_offset=offset,lon_offset=offset),attrs=dict(center='land-event positive-excess intensity-weighted centre',average='time mean at each relative-coordinate pixel per event, then equal-weight event means',environment='sea retained; out-of-domain pixels missing',test=f'Welch two-sample test per pixel; stippling where BH q <= {FIG1_ALPHA_FDR} over the valid pixels of each variable (Wilks 2016 FDR); at least 10 events/group',matching='before matching')).to_netcdf(out/'environment/data/event_centered_environment.nc')
     fig.tight_layout(w_pad=.4,h_pad=1.2);label_panels(fig,axs.flat,'abcdef');save(fig,out,'event_centered_environment',dpi=600)
 
 def timing(out):

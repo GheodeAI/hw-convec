@@ -1,38 +1,7 @@
 #!/usr/bin/env python3
-"""Extend the absolute wet-bulb threshold sweep to the matched environmental
-differences (q850, TCWV, DPD2m, qv850, qu850, Z500), on the land-restricted
-pipeline.
+"""Matched environmental differences across absolute wet-bulb thresholds (18-22 degC).
 
-Requires run_absolute_threshold_sweep.py to have already completed the `rebuild`
-stage for every threshold (reuses that output; does not redo it).
-
-Matching design (the manuscript's primary method): exact start-month matching,
-five covariates (centre latitude, centre longitude, duration, intensity, log
-peak daily land area), and start year controlled via year fixed effects in a
-pair + year-FE regression on the matched differences, clustered by matched
-pair -- the "area_only" scenario combined with fit_area_matched_year_fe.py.
-
-Per threshold, in order (each stage skipped if its output already exists):
-  1. rebuild_compound_land.py coverage
-  2. rebuild_compound_land.py match                 (only to satisfy an unused
-                                                       read in step 3; not the
-                                                       matching used for results)
-  3. check_land_area_year_balance.py           -> events_with_peak_daily_land_area.csv
-  4. prepare_confirmed_land.py --method <label>
-  5. analyze_land_environment.py --climatology-dir <shared>
-       The 2006-2025 calendar-day/3h climatology does not depend on the
-       absolute threshold (it depends only on the calendar), so it is computed
-       once in a shared directory and reused across all thresholds -- this is
-       the single biggest avoidable cost in this sweep.
-  6. compare_land_matching_ablation.py         -> matching/comparison/area_only_pairs.csv
-                                                    (exact-month, 5-covariate match)
-  7. fit_area_matched_year_fe.py               -> environment_pair_year_FE.csv
-                                                    (pair + year-FE regression, pair-
-                                                    clustered CR1 SE -- the actual number
-                                                    quoted in the manuscript)
-
-Finally collects each threshold's year-FE-adjusted difference + 95% CI +
-BH-corrected p-value per variable into one comparison table.
+Reuses each threshold's rebuild from run_absolute_threshold_sweep.py; see docs/scripts.md.
 """
 from __future__ import annotations
 import argparse

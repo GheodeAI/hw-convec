@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Trend tests behind the two opening Results statements: the domain-mean
-wet-bulb heatwave frequency (Supplementary Fig. S2) and the domain-mean number
-of CG days (Supplementary Fig. S4), April-September 2006-2025.
-
-Both series are tested the same way so the Methods can cite one procedure:
-Mann-Kendall (Kendall's tau of value against year), the Theil-Sen slope with
-its 95% interval, and OLS for reference.
-"""
+"""Mann-Kendall, Theil-Sen and OLS trends of domain-mean heatwave days (Fig S2) and CG days (Fig S4)."""
 from __future__ import annotations
 from pathlib import Path
 import sys

@@ -3,8 +3,8 @@
 #
 #   bash scripts/run_all.sh data         # ERA5 3-hourly, wet-bulb thresholds/heatwaves, EUCLID NetCDF, event catalogues
 #   bash scripts/run_all.sh main         # land-only regional events, FE models, matching, environment (into $RUN)
-#   bash scripts/run_all.sh figures      # 19 paper figures in assigned analysis directories; sensitivity makes the other 4
-#   bash scripts/run_all.sh sensitivity  # absolute-threshold sweeps, CG-fraction rule, CG window (Fig S7, S8, S14, S15)
+#   bash scripts/run_all.sh figures      # 21 paper figures in assigned analysis directories; sensitivity makes the other 4
+#   bash scripts/run_all.sh sensitivity  # absolute-threshold sweeps, CG-fraction rule, CG window, EUCLID core (Fig S7, S8, S14, S15)
 #   bash scripts/run_all.sh numbers      # manuscript statistics; Tables S1, S2 as CSV
 #   bash scripts/run_all.sh all
 #
@@ -54,7 +54,9 @@ figures() {
     py $F/plot_confirmed_land.py --out "$RUN"                     # Fig 1, 3, 4, S6, S10-S13 (+ timing data for S16)
     py $F/plot_standalone_heatwave_probability.py --source "$RUN" # Fig 2
     py $F/analyze_first_cg_peak_intensity_timing.py --out "$RUN"  # Fig 5
-    py $F/recompute_first_cg_curves_clustered.py --out "$RUN"     # Fig 6, 7
+    py $F/recompute_first_cg_curves_clustered.py --out "$RUN"     # unmatched tables for Fig S18 (+ unnumbered diagnostics)
+    py $F/first_cg_comparable_controls.py --out "$RUN"            # Fig 6, 7, S17: same onset rule, matched controls
+    py $F/first_cg_comparable_controls.py --out "$RUN" --year-block 5   # + 5-year-block strata; redraws Fig S18 with both
     py $F/plot_heatwave_europe_historical_spatial.py --threshold 90p+20   # Fig S1
     py $F/plot_heatwave_europe_annual_timeseries.py --threshold 90p+20 --cg-domain  # Fig S2
     py $F/plot_cg_spatial_stats.py                                # Fig S3, S4
@@ -66,6 +68,7 @@ figures() {
 
 sensitivity() {
     py $P/run_analysis.py sensitivity --run "$RUN" --climatology-dir "$CLIM" "$@"
+    py $S/euclid_core_sensitivity.py --out "$RUN"                 # occurrence + intensity FE inside the EUCLID core
 }
 
 numbers() {

@@ -1,3 +1,4 @@
+"""Tests that cached CG arrays reproduce the raw land rebuild."""
 import calendar
 import hashlib
 import tempfile

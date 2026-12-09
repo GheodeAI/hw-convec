@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Timing of the first CG relative to heatwave onset and maximum intensity.
-
-"The heatwave" here is the regional event, so this is computed at the
-regional-event level only (not per grid cell -- a grid cell's own local
-intensity peak isn't a meaningful analog for "the heatwave's mature phase").
-For every qualifying regional event, finds the day of peak wet-bulb excess
-(mean Tw_daily_max - threshold across the event's whole footprint that day)
-and reports the lag from that day to the event's first CG: negative = CG
-occurs before the event reaches its most intense day (still intensifying),
-positive = after the peak (declining, "breaking down").
-"""
+"""Fig 5: regional-event first CG relative to heatwave onset and to the day of peak wet-bulb excess."""
 from __future__ import annotations
 import argparse
 from pathlib import Path

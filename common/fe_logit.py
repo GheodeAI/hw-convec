@@ -1,8 +1,4 @@
-"""Binomial logit with absorbed cell-month effects, year effects and one exposure.
-
-Shared by the warm-season FE model (fit_cg_heatwave_fixed_effects.py) and its
-delta-method margin report (report_warmseason_fe_margins.py).
-"""
+"""Binomial logit with absorbed cell-month effects, year effects and one exposure."""
 from __future__ import annotations
 
 import math

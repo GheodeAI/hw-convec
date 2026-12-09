@@ -12,8 +12,8 @@ FIGURES = {
     'Fig03': 'intensity_FE',
     'Fig04': 'environment_matching',
     'Fig05': 'first_CG_onset_and_peak_intensity_joint',
-    'Fig06': 'first_CG_merged_event_cluster',
-    'Fig07': 'first_CG_compound_vs_nonHW_difference_event_cluster',
+    'Fig06': 'first_CG_comparable_merged',
+    'Fig07': 'first_CG_comparable_difference',
     'FigS01': 'wetbulb_heatwave_historical_spatial',
     'FigS02': 'wetbulb_heatwave_cg_domain_annual_timeseries',
     'FigS03': 'euclid_cg_mean_days_intensity',
@@ -30,6 +30,8 @@ FIGURES = {
     'FigS14': 'environment_threshold_sensitivity',
     'FigS15': 'pre_cg_environment',
     'FigS16': 'gridcell_first_cg_lifecycle',
+    'FigS17': 'first_CG_matching_balance',
+    'FigS18': 'first_CG_difference_design_comparison',
 }
 
 # Supporting figures live with their supporting data rather than the main run.
@@ -59,8 +61,12 @@ RUN_FIGURE_SUBDIRS = {
     'environment_means': 'environment/figures',
     'event_centered_environment': 'environment/figures',
     'first_CG_onset_and_peak_intensity_joint': 'first_cg/figures',
-    'first_CG_merged_event_cluster': 'first_cg/figures',
-    'first_CG_compound_vs_nonHW_difference_event_cluster': 'first_cg/figures',
+    'first_CG_comparable_merged': 'first_cg/figures',
+    'first_CG_comparable_difference': 'first_cg/figures',
+    'first_CG_matching_balance': 'first_cg/figures',
+    'first_CG_unmatched_merged': 'first_cg/figures',
+    'first_CG_unmatched_difference': 'first_cg/figures',
+    'first_CG_difference_design_comparison': 'first_cg/figures',
     'gridcell_first_cg_lifecycle': 'first_cg/figures',
 }
 

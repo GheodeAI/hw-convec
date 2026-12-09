@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Write the numbers of the two supplementary tables as CSV:
-
-  table_S1_retention.csv            stratum and record retention in the two fixed-effects models
-  table_S2_compound_definition.csv  matched environmental differences under four compound-event rules
-
-Every number is read from the outputs of fit_cg_heatwave_fixed_effects.py,
-fit_land_intensity.py, run_land_cg_fraction_sensitivity.py and
-run_cg_window_sensitivity.py; the breakdown of heatwave days left out of the
-quintile sample is recomputed from the daily grid-cell arrays and checked
-against both models' sample sizes.
-"""
+"""Supplementary Tables S1 (FE sample retention) and S2 (compound-event rules) as CSV."""
 from __future__ import annotations
 import json
 import sys

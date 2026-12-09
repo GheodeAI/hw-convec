@@ -1,38 +1,7 @@
 #!/usr/bin/env python3
-"""Orchestrate the land-restricted CG-heatwave analysis across a grid of absolute
-wet-bulb thresholds (18-22 degC) as a sensitivity check.
+"""Occurrence ratio and intensity effect across absolute wet-bulb thresholds (18-22 degC).
 
-This does NOT reimplement any statistics. It drives, in order, the same scripts
-already used for the primary 90p+20 land analysis, once per threshold:
-
-  1. scripts/pipeline/build_wetbulb_heatwaves.py   (batched across all thresholds)
-  2. scripts/pipeline/build_regional_compound_events_euclid.py
-       -> produces the unmasked "old" catalogue that rebuild_compound_land.py's
-          rebuild stage checks its land-masked connectivity against.
-  3. scripts/pipeline/rebuild_compound_land.py rebuild --method <label>
-       -> land-restricted regional events + daily grid-cell arrays.
-  4. scripts/pipeline/fit_land_intensity.py
-       -> adjusted intensity-quintile CG probability, Q5-Q1 effect (regional-event
-          cluster inference).
-  5. scripts/pipeline/fit_cg_heatwave_fixed_effects.py
-       -> point estimate of the adjusted heatwave-vs-non-heatwave occurrence ratio
-          (cell-month + year FE). Written under <run_dir>/occurrence/tables/,
-          because step 6 depends on that exact location.
-  6. scripts/pipeline/report_warmseason_fe_margins.py
-       -> the actual delta-method 95% CI for the occurrence ratio (and probability
-          difference), propagating uncertainty through all fixed effects, not just
-          beta. This is the CI quoted in the manuscript, and it re-fits the model from rebuild_compound_land.py's cached daily
-          arrays to get the full joint covariance -- it is not just a formatting
-          step, so it must run after both stage 3 and stage 5.
-
-Finally it collects the occurrence ratio, the Q5-Q1 effect, and sample/event
-counts from every threshold into one comparison table, showing whether the
-relationship fades gradually, has an identifiable transition, or mainly
-reflects smaller samples at the highest thresholds.
-
-Every stage is skipped if its output already exists, so the sweep is safe to
-re-run/resume after a partial failure. Use --dry-run to print the exact
-subprocess commands without running anything.
+Drives the main pipeline scripts once per threshold and resumes completed stages; see docs/scripts.md.
 """
 from __future__ import annotations
 import argparse

@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""Timing of the grid-cell first CG within the local heatwave spell.
-
-a  lifecycle phase = hours from local onset / (24 x local duration). Values
-   above one fall in the 24 h after the local spell ends; because that window
-   is a different fraction of each spell, it is drawn as a separate shaded
-   segment measured in hours after the end rather than stretched in phase.
-b  lag from local onset to first CG, in days.
-Same population as the compound composites (first_cg/data/confirmed_compound_timing.parquet).
-"""
+"""Fig S16: grid-cell first CG within the local heatwave spell (lifecycle phase and lag from onset)."""
 from __future__ import annotations
 import argparse
 import sys

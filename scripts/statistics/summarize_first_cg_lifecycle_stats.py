@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""One-off summary stats for the first-CG lifecycle timing and composite
-sample sizes, requested alongside the existing 09/10/11 first-CG figures.
-
-Lifecycle phase uses the same definition already used for figure
-confirmed_first_CG_timing.png (plot_confirmed_land.py:timing()):
-phase = lag_hours_from_heatwave_onset / (24 * grid-cell event duration in days),
-computed on the grid-cell "compound" population in
-first_cg/data/confirmed_compound_timing.parquet (only fully CG-covered, has_lightning
-qualifying regional events, per prepare_confirmed_land.py's 'qualified' filter).
-"""
+"""Statistics quoted for the grid-cell first-CG lifecycle phase and the composite sample sizes."""
 from __future__ import annotations
 import argparse
 from pathlib import Path

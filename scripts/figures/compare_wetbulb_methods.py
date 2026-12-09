@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the Stull (2011) and Romps (2026) wet-bulb heatwave definitions at
-the primary 90p+20 threshold, to establish whether pressure-related
-differences affect heatwave-day classification, particularly over elevated
-regions.
-
-Reads the existing Stull-based heatwave_day masks
-(processed/wetbulb/heatwaves/90p20) and the Romps-based ones built with
---wetbulb-method romps (processed/wetbulb/heatwaves/90p20_romps), both for the
-same 2006-2025 period, and reports per-grid-cell disagreement rate against
-surface elevation (from ERA5's invariant surface geopotential).
-
-This does NOT rerun the downstream compound-event/regression pipeline -- it
-only asks whether the two definitions actually disagree enough, and where, to
-be worth that much larger follow-up effort.
-"""
+"""Stull versus Romps wet-bulb heatwave-day disagreement against surface elevation (Fig S9)."""
 from __future__ import annotations
 import argparse
 import sys

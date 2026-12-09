@@ -44,7 +44,7 @@ The directories below are relative to `outputs/main_analysis/`. The nine thresho
 | `checks/` | Method registration, rebuild completion, land-rebuild audit, unmasked-catalogue reproduction, CG coverage checks and `workflow.json` stage records |
 | `occurrence/tables/` | `occurrence_probability.csv`, `occurrence_by_year.csv`, raw fixed-effect model summaries, attrition and year effects, `adjusted_effects_95CI.csv`, `unadjusted_probabilities.csv`, and sample diagnostics |
 | `occurrence/figures/` | `occurrence_maps.png`, `probability.png` |
-| `occurrence/data/` | `occurrence_maps.nc`, `margin_cluster_covariance.npz` |
+| `occurrence/data/` | `occurrence_maps.nc` (with year-block bootstrap p, BH q and FDR flags), `margin_cluster_covariance.npz`; `occurrence/tables/occurrence_maps_significance.csv` summarizes the Fig 1 test |
 | `intensity/tables/` | Quintile summaries, coefficients, enhancement statistics, `quintile_convergence.csv` and `quintile_stratum_coverage.csv` |
 | `intensity/figures/` | `intensity_FE.png`, `intensity_enhancement.png` |
 | `intensity/data/` | `intensity_sample.parquet`, `quintile_cluster_bootstrap.npy`, `quintile_margin_coefficient_covariance.npy` |
@@ -52,7 +52,8 @@ The directories below are relative to `outputs/main_analysis/`. The nine thresho
 | `environment/figures/` | `environment_means.png`, `event_centered_environment.png` |
 | `environment/data/` | Monthly `event_environment_m*.npz` and `spatial_environment_m*.npz`, `event_centered_environment.nc`, `environment_complete.json` |
 | `first_cg/tables/` | Timing, peak-intensity timing, curve summaries, adjacent changes, group differences, effective sample sizes and `confirmed_anchor_counts.csv` |
-| `first_cg/figures/` | `first_CG_onset_and_peak_intensity_joint.png`, `first_CG_merged_event_cluster.png`, `first_CG_compound_vs_nonHW_difference_event_cluster.png`, `gridcell_first_cg_lifecycle.png` |
+| `first_cg/figures/` | `first_CG_onset_and_peak_intensity_joint.png`, `first_CG_comparable_merged.png` (Fig 6), `first_CG_comparable_difference.png` (Fig 7), `gridcell_first_cg_lifecycle.png` (S16), `first_CG_matching_balance.png` (S17), `first_CG_difference_design_comparison.png` (S18: matched, matched with `--year-block 5`, unmatched); `first_CG_unmatched_merged.png` and `first_CG_unmatched_difference.png` are the previous unmatched Figs 6–7, kept as unnumbered diagnostics |
+| `first_cg/comparable/` | Figs 6–7 design: non-HW onset rule applied to compound first CGs, two-level (cell, then 1° box) × month × 3-h slot matched controls. `comparable_definition.json`, `matching_summary.csv`, `control_weights_summary.csv`, `balance.csv`, `curve_summary.csv`, `adjacent_changes.csv`, `difference_comparison.csv` (original unmatched / criterion-only / matched), `validity_by_variable_hour.csv`, `elevation_mismatch.csv`, `matched_compound.parquet`, `control_weights.parquet`. `first_cg/comparable_yearblock<N>/` holds the same tables plus their own figures for the `--year-block N` sensitivity |
 | `first_cg/data/` | `confirmed_anchors.parquet`, monthly `first_cg_values_m*.parquet`, `confirmed_compound_timing.parquet` |
 | `matching/baseline/` | Original `match_pairs.csv`, `matched_events.csv`, `match_balance.csv`, `matching_summary.json` |
 | `matching/final/tables/` | Final matched pairs, balance, environmental effects, regression coefficients and retention statistics |
@@ -65,7 +66,7 @@ The directories below are relative to `outputs/main_analysis/`. The nine thresho
 
 First-CG sample definitions are recorded in `first_cg/confirmed_definition.json`. Analysis metadata and READMEs remain at their analysis root. Statistical diagnostics stay with their associated tables. There is no run-wide `main_analysis/data/`, `tables/` or `figures/` directory. Analysis-specific caches remain with each run: first-CG control definitions and sampled populations must not be merged just because two runs use `90p20`.
 
-The compound-density NetCDF contains event counts and days, annual and smoothed density, trends, significance and the land mask. Its `--data-dir` option relocates both the NetCDF and its two PNGs. The density PNG is Figure S5; the event-days/trend PNG is additional to the 23 paper figures.
+The compound-density NetCDF contains event counts and days, annual and smoothed density, trends, significance and the land mask. Its `--data-dir` option relocates both the NetCDF and its two PNGs. The density PNG is Figure S5; the event-days/trend PNG is additional to the 25 paper figures.
 
 The standalone regional-event builder defaults summary tables to `$RUN/events/`; `run_all.sh data` directs preliminary catalogue tables to `processed/compound/euclid_cg/tables/`.
 
@@ -98,9 +99,9 @@ The CG NetCDF contains CG-day frequency, flash intensity, trends, significance a
 | `cg_fraction_sensitivity/` | Compound-definition fraction comparisons, matched-pair outputs and provenance |
 | `cg_window_sensitivity/` | Comparisons with and without the post-event 24-hour CG window |
 | `pre_cg_environment/` | `pre_cg_environment.png`, `pre_cg_environment_effects.csv`, event-window tables and extraction arrays |
+| `euclid_core/` | Occurrence and intensity FE models refitted on CG land cells inside the EUCLID core polygon (EPSG:3035): `full_vs_core.csv`, `occurrence_effects.csv`, `occurrence_sample.csv`, `intensity_quintiles.csv`, `intensity_summary.csv`, `core_cells.csv`, `definition.json`, diagnostic `core_mask.png`. Full-domain refits are checked against the main analysis first |
 | `wetbulb_method_comparison/` | `disagreement_vs_elevation.png`, `spatial_disagreement.nc`, `agreement_summary.csv`, `disagreement_by_elevation_band.csv` |
-
-The pre-CG and wet-bulb comparison directories store figures with their other files, without a `figures/` subdirectory. The default workflow runs the pre-CG computation and Figure S15 in the `sensitivity` stage. The `figures` stage produces 19 paper figures; `sensitivity` produces the remaining four. `scripts/figures/check_figures.py` checks all 23 paper figures and the additional density plot without copying them.
+The pre-CG and wet-bulb comparison directories store figures with their other files, without a `figures/` subdirectory. The default workflow runs the pre-CG computation and Figure S15 in the `sensitivity` stage. The `figures` stage produces 21 paper figures; `sensitivity` produces the remaining four. `scripts/figures/check_figures.py` checks all 25 paper figures and the additional density plot without copying them.
 
 For custom `RUN` directories, CG-fraction, CG-window and pre-CG results use `<RUN>/sensitivity/`, preserving their association with that run. The default `outputs/main_analysis/` uses `outputs/sensitivity/`. Shared threshold sweeps, supporting results and wet-bulb comparison retain their project-wide locations.
 

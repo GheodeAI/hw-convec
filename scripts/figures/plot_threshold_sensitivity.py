@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Sensitivity of the lightning-occurrence results to the absolute wet-bulb
-threshold (18-22 degC). Two separate figures:
-  - adjusted P(CG|HW)/P(CG|non-HW) vs absolute threshold
-  - adjusted Q5-Q1 CG-probability effect vs absolute threshold, with points
-    whose 95% CI includes zero drawn hollow instead of solid.
-
-Uses the shared journal style (common/style.py).
-"""
+"""Occurrence ratio and Q5-Q1 effect against the absolute wet-bulb threshold (two figures)."""
 from __future__ import annotations
 import argparse
 import sys

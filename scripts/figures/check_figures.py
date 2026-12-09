@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Validate figures across the main-run, supporting and sensitivity directories.
-
-This command does not copy, rename or delete images. The paper figure index lives in
-common/figures.py and is used by the plotting scripts at save time.
-"""
+"""Check that every paper figure listed in common/figures.py exists in its assigned directory."""
 from __future__ import annotations
 import argparse
 import sys
@@ -16,7 +12,7 @@ from common.figures import FIGURES, EXTRA_FIGURES, SENSITIVITY_FIGURES, figure_p
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--group', choices=['all', 'figures', 'sensitivity'], default='all',
-                        help='Check all 23 figures, the 19 from the figures stage, or the 4 from the sensitivity stage.')
+                        help='Check all 25 figures, the 21 from the figures stage, or the 4 from the sensitivity stage.')
     args = parser.parse_args()
     selected = {number: stem for number, stem in FIGURES.items()
                 if args.group == 'all'

@@ -1,3 +1,4 @@
+"""Shared helpers for wet-bulb temperature, thresholds and heatwave detection."""
 import logging
 import os
 

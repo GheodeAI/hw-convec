@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Matched environmental differences over the whole event versus only the
-period preceding the first CG.
-
-One panel per minimum window (12 h, 24 h), because the two windows retain
-different pairs: within a panel the whole-event square and the pre-CG circle
-share the same pairs, so the connector isolates the truncation. A hollow
-marker means a BH-adjusted p >= 0.05.
-"""
+"""Fig S15: matched environmental differences, whole event versus before the first CG."""
 from __future__ import annotations
 import argparse
 import sys

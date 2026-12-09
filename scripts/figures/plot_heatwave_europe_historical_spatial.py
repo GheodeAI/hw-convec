@@ -1,3 +1,4 @@
+"""Fig S1: spatial climatology and trends of wet-bulb heatwave days over Europe."""
 import argparse
 import os
 import struct

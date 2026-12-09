@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Rebuild land-only regional heatwaves, daily samples, and matched catalogues.
+"""Land-only regional heatwaves, daily grid-cell samples and baseline matching (restartable subcommands).
 
-Reusable arrays live in processed/analysis_inputs; results live in the run directory.
-Original data and results are read-only inputs. Subcommands are restartable.
+Reusable arrays go to processed/analysis_inputs, results to the run directory.
 """
 from __future__ import annotations
 import argparse

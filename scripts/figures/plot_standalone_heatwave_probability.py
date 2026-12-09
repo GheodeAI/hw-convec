@@ -1,5 +1,4 @@
-"""Fig 2: CG occurrence probability on heatwave and non-heatwave days, unadjusted
-and fixed-effects adjusted."""
+"""Fig 2: unadjusted and FE-adjusted CG probability on heatwave and non-heatwave days."""
 import argparse
 from pathlib import Path
 import numpy as np

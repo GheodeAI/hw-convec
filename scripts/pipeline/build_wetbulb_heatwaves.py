@@ -1,3 +1,4 @@
+"""Daily wet-bulb heatwave masks: above the 90th percentile and an absolute threshold for at least three days."""
 import argparse
 import logging
 import os

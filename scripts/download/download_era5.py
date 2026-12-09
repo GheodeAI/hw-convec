@@ -1,4 +1,4 @@
-# %%
+"""Download the ERA5 single-level and pressure-level fields from the Copernicus Climate Data Store."""
 import os
 import time
 import calendar
@@ -14,7 +14,6 @@ if str(PROJECT_DIR) not in sys.path:
 
 from common.paths import ERA5_DIR
 
-# %%
 BASE_DIR = str(ERA5_DIR)
 
 AREA = [72, -10, 36, 66.5]  # North, West, South, East

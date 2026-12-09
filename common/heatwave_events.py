@@ -1,5 +1,4 @@
-"""Grid-cell and regional heatwave events read from the yearly wet-bulb
-heatwave files; shared by the EUCLID compound-event builders."""
+"""Grid-cell and regional heatwave events from the yearly wet-bulb heatwave files."""
 from pathlib import Path
 
 import numpy as np

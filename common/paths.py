@@ -1,3 +1,4 @@
+"""Project directory layout; RUN and ANALYSIS_INPUTS_ROOT override the defaults."""
 import os
 from pathlib import Path
 

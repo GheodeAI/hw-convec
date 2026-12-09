@@ -1,3 +1,4 @@
+"""Three-hourly ERA5 fields and Stull wet-bulb temperature for the heatwave years."""
 import argparse
 import logging
 import os

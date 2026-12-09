@@ -1,17 +1,7 @@
 #!/usr/bin/env python3
-"""Sensitivity of the matched environmental contrast to the CG window used to
-classify compound events.
+"""Matched environmental contrast when compound events count only CG during the event (no 24-h window).
 
-Main definition: a regional event is compound when CG occurs in at least 10%
-of its land grid cells during the event or in the 24 h after it ends. Here only
-CG during the event counts. Events are reclassified, rematched with the main
-design (exact start month; five covariates; Mahalanobis caliper 0.75; global
-greedy 1:1) and the pair + start-year FE differences refitted. Standardised
-differences use the main analysis's pre-match pooled SD (the Fig 7
-denominator) for both definitions, so the two are directly comparable.
-
-The main classification and Fig 7 results are recomputed by the same code and
-checked against the published tables before the sensitivity is reported.
+The main classification is recomputed and checked against the saved tables first.
 """
 from __future__ import annotations
 import json

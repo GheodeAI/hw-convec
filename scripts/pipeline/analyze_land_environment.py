@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""Recompute event environment and first-CG curves on land-only footprints.
+"""Event environment anomalies and first-CG curves (land neighbours in a 3x3 ERA5 box, -12 to +12 h).
 
-Baseline: 2006–2025 mean for the same calendar month/day and UTC 3-hour slot.
-Regional means use the union of event land cells over the event duration.
-First-CG curves use land neighbours in a 3x3 ERA5 box, -12 to +12 hours.
+Anomalies are relative to the 2006-2025 calendar-day / UTC 3-h climatology.
 """
 from __future__ import annotations
 import argparse

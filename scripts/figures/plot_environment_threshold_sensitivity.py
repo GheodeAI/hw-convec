@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Figure for the matched environmental-difference threshold sensitivity
-(pair + year-FE regression; the corrected, land-restricted version of Section
-8.1's second table). One 2x3 grid, one panel per variable.
-"""
+"""Matched environmental differences (pair + year FE) against the absolute wet-bulb threshold."""
 from __future__ import annotations
 import argparse
 import sys

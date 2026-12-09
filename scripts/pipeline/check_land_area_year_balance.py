@@ -1,7 +1,4 @@
-"""Diagnose peak daily land area and year balance in existing matched pairs.
-
-No rematching and no changes to the source event catalogue or match pairs.
-"""
+"""Peak daily land area and year balance of the baseline matched pairs (no rematching)."""
 import argparse
 import json
 import sys

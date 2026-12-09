@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""How soon after heatwave onset does the first CG occur?
-
-Reports the distribution of the lag from the regional event's start (00 UTC of
-its first heatwave day) to its first CG flash, for the compound events used in
-the event-level and lifecycle analyses. Answers how large the "convection right
-at onset" group is, which the early/middle/late thirds table cannot show.
-"""
+"""Distribution of the lag from regional heatwave onset to the first CG for compound events."""
 from __future__ import annotations
 import argparse
 from pathlib import Path

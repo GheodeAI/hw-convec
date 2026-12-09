@@ -1,26 +1,7 @@
 #!/usr/bin/env python3
-"""Re-estimate the matched environmental contrast using only the part of each
-event that precedes its first CG.
+"""Matched environmental contrast averaged only over the period before each event's first CG.
 
-The existing event means average the whole event, so for compound events they
-include the convective period itself; a difference could then reflect the
-convection rather than the environment that preceded it. Here the matching is
-left untouched -- the same pairs, covariates and caliper -- and only the
-outcome changes:
-
-  compound event   averaged over [onset, t_c), t_c = the event's earliest CG
-                    anywhere in its footprint (regional first CG)
-  control event    averaged over [onset, onset + (t_c - onset of its partner)),
-                    truncated at its own end, so both members of a pair cover
-                    the same elapsed time since onset
-  footprint        the cells belonging to the event during that window only,
-                    not the whole-event union
-
-Pairs whose compound member has its first CG within a minimum window of onset
-are dropped, because an average over a few hours is dominated by a single ERA5
-time step. Both a 12 h and a 24 h minimum are reported, and for each of those
-pair sets the whole-event average is refitted as well, so the three columns
-differ only in the truncation.
+Same pairs as the main matching; pairs with a first CG within 12 h or 24 h of onset are dropped.
 """
 from __future__ import annotations
 import argparse

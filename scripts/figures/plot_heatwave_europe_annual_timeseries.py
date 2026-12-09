@@ -1,3 +1,4 @@
+"""Fig S2: annual wet-bulb heatwave statistics averaged over the CG observation domain."""
 import argparse
 import os
 import struct

@@ -1,3 +1,4 @@
+"""Tests for resumable stages, recipe fingerprints and archiving."""
 import json
 import shutil
 import tempfile
