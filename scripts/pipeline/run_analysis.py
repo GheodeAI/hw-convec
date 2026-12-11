@@ -247,21 +247,6 @@ def run_main(run, climatology, *, force=False, dry_run=False):
         archive_paths(cleanup, dry_run=dry_run)
         for name, _, _, _ in stages[first_missing:]:
             state.pop(name, None)
-    if first_missing is not None and 0 < first_missing <= next(
-        (i for i, stage in enumerate(stages) if stage[0] == "anchors"), -1
-    ):
-        # prepare_confirmed_land updates catalogue centres in place. Restore the
-        # original area centres when resuming an earlier stage, matching a fresh run.
-        catalogue = run / "events/regional_events.csv"
-        if catalogue.exists() and not dry_run:
-            import pandas as pd
-
-            events = pd.read_csv(catalogue)
-            previous = ["area_center_latitude_previous", "area_center_longitude_previous"]
-            if all(column in events for column in previous):
-                for column, old in zip(["center_latitude", "center_longitude"], previous):
-                    events[column] = events[old]
-                events.to_csv(catalogue, index=False)
     for i, (name, cmd, products, _) in enumerate(stages):
         run_stage(
             name,

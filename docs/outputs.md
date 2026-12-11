@@ -40,7 +40,7 @@ The directories below are relative to `outputs/main_analysis/`. The nine thresho
 
 | Directory | Contents |
 | --- | --- |
-| `events/` | `regional_events.csv`, the shared land regional-event catalogue |
+| `events/` | `regional_events.csv`, the shared land regional-event catalogue. `center_latitude/longitude` are area-weighted (matching); `intensity_center_latitude/longitude`, added by `prepare_confirmed_land.py`, are weighted by positive wet-bulb excess (event-centred composites, Fig S11) |
 | `checks/` | Method registration, rebuild completion, land-rebuild audit, unmasked-catalogue reproduction, CG coverage checks and `workflow.json` stage records |
 | `occurrence/tables/` | `occurrence_probability.csv`, `occurrence_by_year.csv`, raw fixed-effect model summaries, attrition and year effects, `adjusted_effects_95CI.csv`, `unadjusted_probabilities.csv`, and sample diagnostics |
 | `occurrence/figures/` | `occurrence_maps.png`, `probability.png` |

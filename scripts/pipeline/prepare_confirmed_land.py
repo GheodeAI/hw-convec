@@ -1,4 +1,4 @@
-"""Apply confirmed intensity centres and non-HW CG onset definitions."""
+"""Add intensity-weighted event centres and the first-CG onset samples (compound and non-HW)."""
 
 import argparse
 import sys
@@ -115,13 +115,10 @@ def prepare(out, method="90p20"):
                 )
                 ncompound += 1
         checks.append(dict(year=year, compound_gridcell_first_cg=ncompound, nonhw_onsets=ncontrol))
-    if (
-        "area_center_latitude_previous" not in e
-    ):  # keep the original area-weighted centres on reruns
-        e["area_center_latitude_previous"] = e.center_latitude
-        e["area_center_longitude_previous"] = e.center_longitude
-    e["center_latitude"] = [centers[i][0] for i in e.event_id]
-    e["center_longitude"] = [centers[i][1] for i in e.event_id]
+    # center_latitude/longitude stay the area-weighted centres used for matching;
+    # the excess-weighted centres used by the event-centred composites get their own columns.
+    e["intensity_center_latitude"] = [centers[i][0] for i in e.event_id]
+    e["intensity_center_longitude"] = [centers[i][1] for i in e.event_id]
     e.to_csv(out / "events/regional_events.csv", index=False)
     a = pd.DataFrame(records)
     a["latitude"] = lat[a.cell.values // nx]
@@ -137,7 +134,7 @@ def prepare(out, method="90p20"):
     dump(
         out / "first_cg/confirmed_definition.json",
         dict(
-            center="sum over event land cell-days of positive (Twmax-combined threshold) times coordinate / sum of weights; no pre-averaging of environment",
+            center="intensity_center_latitude/longitude: sum over event land cell-days of positive (Twmax-combined threshold) times coordinate / sum of weights; no pre-averaging of environment. center_latitude/longitude remain the area-weighted centres used for matching",
             compound="grid-cell first CG during HW spell or subsequent 24 h, belonging to a fully CG-covered regional event with CG-cell fraction >=0.10",
             nonhw_onset="ERA5 land cell with CG at t0, not HW that day, no CG in previous 12 hourly bins, greedily retain onsets at least 24 h apart per cell; "
             "then drop onsets inside any regional event footprint between its first day and the day after its last",

@@ -220,8 +220,9 @@ def run(out, months=None, climatology_dir=None):
                     if v in MATCHV:
                         # Preserve each relative-coordinate pixel. Average over
                         # time at that location, then aggregate equally by event.
-                        ri = (grid["latitude"][0] - (r.center_latitude + offsets)) / 0.25
-                        ci = ((r.center_longitude + offsets) - grid["longitude"][0]) / 0.25
+                        lat0, lon0 = r.intensity_center_latitude, r.intensity_center_longitude
+                        ri = (grid["latitude"][0] - (lat0 + offsets)) / 0.25
+                        ci = ((lon0 + offsets) - grid["longitude"][0]) / 0.25
                         r0 = max(0, int(np.floor(ri.min())))
                         r1 = min(ny, int(np.ceil(ri.max())) + 1)
                         c0 = max(0, int(np.floor(ci.min())))
