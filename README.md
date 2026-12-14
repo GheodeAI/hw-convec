@@ -37,8 +37,8 @@ python scripts/download/download_era5.py --start-year 2006 --end-year 2025
 bash scripts/run_all.sh data          # ERA5 fields, wet-bulb heatwaves, EUCLID processing, event catalogues
 bash scripts/run_all.sh main          # regional events, occurrence models, matching, environments
 bash scripts/run_all.sh figures       # 7 main and 14 supplementary figures
-bash scripts/run_all.sh sensitivity   # robustness checks, EUCLID-core refit and the remaining 4 supplementary figures
-bash scripts/run_all.sh numbers       # statistics quoted in the text, Tables S1–S2
+bash scripts/run_all.sh sensitivity   # robustness checks, EUCLID-core refit (Table S2) and the remaining 4 supplementary figures
+bash scripts/run_all.sh numbers       # statistics quoted in the text, Tables S1 and S3
 ```
 
 `bash scripts/run_all.sh all` runs every stage. Completed stages are reused; `--dry-run` previews and `--force` recomputes, and `RUN=<dir>` keeps a separate analysis run (see [docs/outputs.md](docs/outputs.md)). Each script lists its options with `--help`.
@@ -52,7 +52,7 @@ outputs/
 ├── supporting/           # cg/, heatwaves/ (Figures S1–S4)
 ├── sensitivity/          # threshold_sweep/, cg_fraction_sensitivity/, cg_window_sensitivity/,
 │                         # pre_cg_environment/, euclid_core/, wetbulb_method_comparison/
-└── manuscript/tables/    # Tables S1–S2
+└── manuscript/tables/    # Tables S1 and S3 (Table S2 is in sensitivity/euclid_core/)
 ```
 
 Each analysis keeps its own `tables/`, `figures/` and `data/`. [common/figures.py](common/figures.py) maps paper figure numbers to files, and [docs/outputs.md](docs/outputs.md) describes every output and cache. Longer design notes for individual scripts are in [docs/scripts.md](docs/scripts.md).

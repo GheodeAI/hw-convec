@@ -99,7 +99,7 @@ The CG NetCDF contains CG-day frequency, flash intensity, trends, significance a
 | `cg_fraction_sensitivity/` | Compound-definition fraction comparisons, matched-pair outputs and provenance |
 | `cg_window_sensitivity/` | Comparisons with and without the post-event 24-hour CG window |
 | `pre_cg_environment/` | `pre_cg_environment.png`, `pre_cg_environment_effects.csv`, event-window tables and extraction arrays |
-| `euclid_core/` | Occurrence and intensity FE models refitted on CG land cells inside the EUCLID core polygon (EPSG:3035): `full_vs_core.csv`, `occurrence_effects.csv`, `occurrence_sample.csv`, `intensity_quintiles.csv`, `intensity_summary.csv`, `core_cells.csv`, `definition.json`, diagnostic `core_mask.png`. Full-domain refits are checked against the main analysis first |
+| `euclid_core/` | Table S2: occurrence and intensity FE models refitted on CG land cells inside the EUCLID core polygon (EPSG:3035): `full_vs_core.csv`, `occurrence_effects.csv`, `occurrence_sample.csv`, `intensity_quintiles.csv`, `intensity_summary.csv`, `core_cells.csv`, `definition.json`, diagnostic `core_mask.png`. Full-domain refits are checked against the main analysis first |
 | `wetbulb_method_comparison/` | `disagreement_vs_elevation.png`, `spatial_disagreement.nc`, `agreement_summary.csv`, `disagreement_by_elevation_band.csv` |
 The pre-CG and wet-bulb comparison directories store figures with their other files, without a `figures/` subdirectory. The default workflow runs the pre-CG computation and Figure S15 in the `sensitivity` stage. The `figures` stage produces 21 paper figures; `sensitivity` produces the remaining four. `scripts/figures/check_figures.py` checks all 25 paper figures and the additional density plot without copying them.
 
@@ -107,7 +107,7 @@ For custom `RUN` directories, CG-fraction, CG-window and pre-CG results use `<RU
 
 ## Manuscript tables and archives
 
-`outputs/manuscript/tables/` contains supplementary Tables S1–S2 as CSV.
+`outputs/manuscript/tables/` contains supplementary Tables S1 (`table_S1_retention.csv`) and S3 (`table_S3_compound_definition.csv`) as CSV. Table S2 (EUCLID core) is in `outputs/sensitivity/euclid_core/`.
 
 `archive/` holds results moved aside by `--force` reruns, and `logs/` records those moves; current code does not read from either. The `data/`, `processed/`, `outputs/`, `archive/` and `logs/` directories are excluded from Git: a repository clone includes code and documentation, not the generated files listed here.
 

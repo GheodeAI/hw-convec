@@ -4,8 +4,8 @@
 #   bash scripts/run_all.sh data         # ERA5 3-hourly, wet-bulb thresholds/heatwaves, EUCLID NetCDF, event catalogues
 #   bash scripts/run_all.sh main         # land-only regional events, FE models, matching, environment (into $RUN)
 #   bash scripts/run_all.sh figures      # 21 paper figures in assigned analysis directories; sensitivity makes the other 4
-#   bash scripts/run_all.sh sensitivity  # absolute-threshold sweeps, CG-fraction rule, CG window, EUCLID core (Fig S7, S8, S14, S15)
-#   bash scripts/run_all.sh numbers      # manuscript statistics; Tables S1, S2 as CSV
+#   bash scripts/run_all.sh sensitivity  # absolute-threshold sweeps, CG-fraction rule, CG window, EUCLID core (Fig S7, S8, S14, S15; Table S2)
+#   bash scripts/run_all.sh numbers      # manuscript statistics; Tables S1, S3 as CSV
 #   bash scripts/run_all.sh all
 #
 # main and sensitivity resume completed stages by default. Pass --force to
@@ -68,14 +68,14 @@ figures() {
 
 sensitivity() {
     py $P/run_analysis.py sensitivity --run "$RUN" --climatology-dir "$CLIM" "$@"
-    py $S/euclid_core_sensitivity.py --out "$RUN"                 # occurrence + intensity FE inside the EUCLID core
+    py $S/euclid_core_sensitivity.py --out "$RUN"                 # Table S2: occurrence + intensity FE inside the EUCLID core
 }
 
 numbers() {
     py $D/test_domain_mean_trends.py                              # trend tests (S2, S4 series)
     py $D/diagnose_cg_coverage_exclusions.py --out "$RUN"         # study-domain event counts
     py $D/summarize_first_cg_lifecycle_stats.py --out "$RUN"      # lifecycle phase / composite sizes
-    py $D/make_supplementary_tables.py                            # Tables S1, S2 as CSV -> outputs/manuscript/tables/
+    py $D/make_supplementary_tables.py                            # Tables S1, S3 as CSV -> outputs/manuscript/tables/
 }
 
 case "${1:-}" in

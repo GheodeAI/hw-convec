@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supplementary Tables S1 (FE sample retention) and S2 (compound-event rules) as CSV."""
+"""Supplementary Tables S1 (FE sample retention) and S3 (compound-event rules) as CSV."""
 
 from __future__ import annotations
 
@@ -142,7 +142,7 @@ def main() -> None:
     pd.set_option("display.width", 200)
     for name, table in [
         ("table_S1_retention.csv", retention_table()),
-        ("table_S2_compound_definition.csv", compound_definition_table()),
+        ("table_S3_compound_definition.csv", compound_definition_table()),
     ]:
         table.to_csv(TARGET / name, index=False)
         print(f"\n{name}\n{table.to_string(index=False)}")

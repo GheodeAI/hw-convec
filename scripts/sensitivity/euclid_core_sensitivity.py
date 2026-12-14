@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Table S3: occurrence and intensity FE models refitted inside the EUCLID network core.
+"""Table S2: occurrence and intensity FE models refitted inside the EUCLID network core.
 
 Full-domain refits are checked against the main analysis first; see docs/scripts.md.
 """
